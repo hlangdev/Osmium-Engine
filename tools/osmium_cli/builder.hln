@@ -973,6 +973,7 @@ def cmd_build(repo_root: String, require_shaders: Bool = false, skip_editor: Boo
   ext = obj_ext()
   h_core_obj = path.join(build_dir, "osmium_h_core#{ext}")
   eng_obj = path.join(build_dir, "osmium_engine#{ext}")
+  corbel_obj = path.join(build_dir, "corbel_renderer#{ext}")
   player_obj = path.join(build_dir, "player_main#{ext}")
   agent_obj = path.join(build_dir, "agent_runner_main#{ext}")
   tests_obj = path.join(build_dir, "native_tests#{ext}")
@@ -982,8 +983,21 @@ def cmd_build(repo_root: String, require_shaders: Bool = false, skip_editor: Boo
   _ = compile_h_obj(hlc, repo_root, "native/h_engine/osmium_h_core.hln", h_core_obj, true, empty_f, !is_windows())?
   _ = compile_h_obj(hlc, repo_root, "native/h_engine/engine.hln", eng_obj, true, empty_f, !is_windows())?
 
+  corbel_env = env.get_or("CORBEL_DIR", "")
+  corbel_dir = path.join(path.dirname(repo_root), "corbel")
+  if corbel_env != "" and fs.is_dir(corbel_env)
+    corbel_dir = corbel_env
+  end
+  corbel_src = path.join(corbel_dir, "src")
+  if !is_windows() and fs.is_dir(corbel_src)
+    corbel_flags = ["--backend", "c", "-I", corbel_src]
+    _ = compile_h_obj(hlc, repo_root, "native/h_engine/corbel_renderer.hln", corbel_obj, true, corbel_flags, false)?
+  else
+    _ = compile_h_obj(hlc, repo_root, "native/h_engine/corbel_stub.hln", corbel_obj, true, empty_f, !is_windows())?
+  end
+
   core_lib = path.join(bdir, core_lib_name())
-  _ = link_shared_core(cc, [eng_obj, h_core_obj], core_lib)?
+  _ = link_shared_core(cc, [eng_obj, h_core_obj, corbel_obj], core_lib)?
   _ = compile_jolt_bridge(repo_root, build_dir, bdir)?
 
   _ = compile_h_obj(hlc, repo_root, "native/h_engine/player_main.hln", player_obj, !is_windows(), empty_f)?

@@ -2,6 +2,12 @@
 
 All notable changes to Osmium Engine are recorded in this file.
 
+## [Unreleased]
+
+### Added
+- Wired opt-in Corbel backend selection into `Osmium-Engine` (`--backend corbel-sw | corbel-amdgpu` and `--renderer` alias in `osmium_player`) via `native/h_engine/corbel_renderer.hln`, with `hv_gate` frame-budget checks, repeat-wrapped RGBA8 texture sampling, heightfield terrain rendering, near-plane clipping, and float-scaled bitmap HUD text spacing.
+- Added freestanding `native/h_engine/corbel_stub.hln` and `CORBEL_DIR` / `../corbel/src` detection in `tools/osmium_cli/builder.hln` so standalone and Windows builds continue compiling without a sibling `corbel` checkout.
+
 ## [0.1.16] - 2026-12-26
 
 ### Added

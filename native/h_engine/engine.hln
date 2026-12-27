@@ -113,6 +113,8 @@ const eng_chunk_physics_id_base: U64 = 0x9000000000000000
 const eng_gfx_auto: U8 = 0
 const eng_gfx_vulkan: U8 = 1
 const eng_gfx_d3d11: U8 = 2
+const eng_gfx_corbel_sw: U8 = 3
+const eng_gfx_corbel_amdgpu: U8 = 4
 
 const eng_scene_2d: U32 = 0
 const eng_scene_3d: U32 = 1
@@ -187,6 +189,8 @@ const eng_ui_text: U8 = 2
 const eng_r2d_none: U8 = 0
 const eng_r2d_vulkan: U8 = 1
 const eng_r2d_d3d11: U8 = 2
+const eng_r2d_corbel_sw: U8 = 3
+const eng_r2d_corbel_amdgpu: U8 = 4
 
 const eng_pi: F64 = 3.14159265358979323846
 
@@ -2550,6 +2554,47 @@ extern "C" def osmium_h_vkr3d_pick_entity(r: Ptr[Void], cam: Ptr[OsmiumCamera3D]
 extern "C" def osmium_h_vkr3d_render_world_3d(r: Ptr[Void], hud: Ptr[Void]?, fd: Ptr[EngVkR3dFrameDesc], out_st: Ptr[OsmiumWorldStats3D]) -> Void = "osmium_h_vkr3d_render_world_3d"
 extern "C" def osmium_h_vkr3d_queue_texture_update(r: Ptr[Void], tid: U32, w: U32, h: U32, px: Ptr[U8]?) -> I32 = "osmium_h_vkr3d_queue_texture_update"
 
+# --- Opt-in Corbel Renderer ---
+extern "C" def osmium_h_corbel_check_budget(ptr: Ptr[Void]?, draws: U32, dispatches: U32) -> I32 = "osmium_h_corbel_check_budget"
+extern "C" def osmium_h_corbel_create(mode: U8, w: U32, h: U32, out_info: Ptr[U8], info_cap: Usize) -> Ptr[Void]? = "osmium_h_corbel_create"
+extern "C" def osmium_h_corbel_destroy(ptr: Ptr[Void]?) -> Void = "osmium_h_corbel_destroy"
+extern "C" def osmium_h_corbel_size(ptr: Ptr[Void]?, out_w: Ptr[U32], out_h: Ptr[U32]) -> Void = "osmium_h_corbel_size"
+extern "C" def osmium_h_corbel_resize(ptr: Ptr[Void]?, w: U32, h: U32) -> Void = "osmium_h_corbel_resize"
+extern "C" def osmium_h_corbel_register_tex(ptr: Ptr[Void]?) -> U32 = "osmium_h_corbel_register_tex"
+extern "C" def osmium_h_corbel_upload_texture(ptr: Ptr[Void]?, w: U32, h: U32, px: Ptr[U8]?) -> U32 = "osmium_h_corbel_upload_texture"
+extern "C" def osmium_h_corbel_clear_sky(ptr: Ptr[Void]?, zr: U8, zg: U8, zb: U8, hr: U8, hg: U8, hb: U8) -> Void = "osmium_h_corbel_clear_sky"
+extern "C" def osmium_h_corbel_draw_mesh(
+  ptr: Ptr[Void]?,
+  cam_px: F64, cam_py: F64, cam_pz: F64,
+  cam_yaw: F32, cam_pitch: F32, cam_fov_deg: F32,
+  cam_near: F32, cam_far: F32,
+  sun_dx: F32, sun_dy: F32, sun_dz: F32,
+  amb_intensity: F32,
+  ent_px: F64, ent_py: F64, ent_pz: F64,
+  ent_qx: F32, ent_qy: F32, ent_qz: F32, ent_qw: F32,
+  ent_sx: F32, ent_sy: F32, ent_sz: F32,
+  base_r: U8, base_g: U8, base_b: U8, base_a: U8,
+  roughness: F32, metallic: F32,
+  albedo_tex: U32, uv_scale_x: F32, uv_scale_y: F32,
+  verts_ptr: Ptr[U8]?, vcount: U32,
+  idxs_ptr: Ptr[U32]?, icount: U32
+) -> U32 = "osmium_h_corbel_draw_mesh"
+extern "C" def osmium_h_corbel_draw_terrain(
+  ptr: Ptr[Void]?,
+  cam_px: F64, cam_py: F64, cam_pz: F64,
+  cam_yaw: F32, cam_pitch: F32, cam_fov_deg: F32,
+  cam_near: F32, cam_far: F32,
+  sun_dx: F32, sun_dy: F32, sun_dz: F32,
+  amb_intensity: F32,
+  ent_px: F64, ent_py: F64, ent_pz: F64,
+  grid_size: U32, cell_meters: F32, height_scale: F32, layer_uv_scale: F32,
+  layer0_tex: U32,
+  heights_opt: Ptr[F32]?, height_count: U32
+) -> U32 = "osmium_h_corbel_draw_terrain"
+extern "C" def osmium_h_corbel_draw_ui_rect(ptr: Ptr[Void]?, x: F32, y: F32, w: F32, h: F32, cr: U8, cg: U8, cb: U8, ca: U8) -> Void = "osmium_h_corbel_draw_ui_rect"
+extern "C" def osmium_h_corbel_draw_ui_text(ptr: Ptr[Void]?, x: F32, y: F32, scale: F32, text_opt: Ptr[U8]?, text_len: Usize, cr: U8, cg: U8, cb: U8, ca: U8) -> Void = "osmium_h_corbel_draw_ui_text"
+extern "C" def osmium_h_corbel_capture_rgba8(ptr: Ptr[Void]?, out_w: Ptr[U32], out_h: Ptr[U32], out_buf: Ptr[Ptr[U8]?]) -> I32 = "osmium_h_corbel_capture_rgba8"
+
 # --- Mesh 3D ---
 extern "C" def osmium_h_mesh_finalize_bounds_and_tangents(verts: Ptr[Void]?, vc: U32, idxs: Ptr[U32]?, ic: U32, out_min: Ptr[OsmiumVec3], out_max: Ptr[OsmiumVec3]) -> Void = "osmium_h_mesh_finalize_bounds_and_tangents"
 extern "C" def osmium_h_mesh_build_primitive(kind: U32, out_v: Ptr[Void]?, mv: U32, out_vc: Ptr[U32], out_i: Ptr[U32]?, mi: U32, out_ic: Ptr[U32]) -> I32 = "osmium_h_mesh_build_primitive"
@@ -3505,6 +3550,7 @@ struct OsmiumEngine
   vk_r2d: Ptr[Void]?
   d3d_r2d: Ptr[Void]?
   vk_r3d: Ptr[Void]?
+  corbel_r: Ptr[Void]?
 
   h_phys3d: Ptr[Void]?
   h_vehicles3d: Ptr[Void]?
@@ -4300,6 +4346,8 @@ def eng_r2d_viewport_size(e: Ptr[OsmiumEngine], out_w: Ptr[U32], out_h: Ptr[U32]
     d3d = bitcast[Ptr[Void]](e.d3d_r2d)
     w = osmium_h_d3d11_r2d_viewport_width(d3d)
     h = osmium_h_d3d11_r2d_viewport_height(d3d)
+  elsif e.corbel_r != nil
+    osmium_h_corbel_size(e.corbel_r, &w, &h)
   end
   out_w.* = w
   out_h.* = h
@@ -4313,6 +4361,8 @@ def eng_r2d_resize(e: Ptr[OsmiumEngine], w: U32, h: U32) -> Void
   elsif e.renderer_kind == eng_r2d_d3d11 and e.d3d_r2d != nil
     d3d = bitcast[Ptr[Void]](e.d3d_r2d)
     osmium_h_d3d11_r2d_resize(d3d, w, h)
+  elsif e.corbel_r != nil
+    osmium_h_corbel_resize(e.corbel_r, w, h)
   end
 end
 
@@ -4324,6 +4374,8 @@ def eng_r2d_upload_texture(e: Ptr[OsmiumEngine], w: U32, h: U32, px: Ptr[U8]?) -
   elsif e.renderer_kind == eng_r2d_d3d11 and e.d3d_r2d != nil
     d3d = bitcast[Ptr[Void]](e.d3d_r2d)
     return osmium_h_d3d11_r2d_upload_texture_rgba8(d3d, w, h, px)
+  elsif e.corbel_r != nil
+    return osmium_h_corbel_upload_texture(e.corbel_r, w, h, px)
   end
   0
 end
@@ -4340,6 +4392,8 @@ def eng_r2d_load_oatlas(e: Ptr[OsmiumEngine], path: Ptr[U8], out_err: Ptr[U8], e
   elsif e.renderer_kind == eng_r2d_d3d11 and e.d3d_r2d != nil
     d3d = bitcast[Ptr[Void]](e.d3d_r2d)
     return osmium_h_d3d11_r2d_load_oatlas_texture(d3d, path, out_err, err_cap)
+  elsif e.corbel_r != nil
+    return osmium_h_corbel_register_tex(e.corbel_r)
   end
   0
 end
@@ -4957,8 +5011,129 @@ def eng_lookup_bone_offset(e: Ptr[OsmiumEngine], entity: U64, out_off: Ptr[U32])
 end
 
 @[nogc]
+def eng_render_world_3d_corbel(e: Ptr[OsmiumEngine]) -> Void
+  cb_opt = e.corbel_r
+  h_opt = e.h_ecs
+  if cb_opt == nil or h_opt == nil return end
+  h_ecs: Ptr[Void] = h_opt
+  cam3d = osmium_h_ecs_camera3d_ptr(h_ecs).*
+  sun3d = osmium_h_ecs_sun_light3d_ptr(h_ecs).*
+  osmium_h_corbel_clear_sky(
+    cb_opt,
+    cam3d.sky_zenith.r, cam3d.sky_zenith.g, cam3d.sky_zenith.b,
+    cam3d.sky_horizon.r, cam3d.sky_horizon.g, cam3d.sky_horizon.b
+  )
+  tris_total: U32 = 0
+  draws_total: U32 = 0
+  recs_opt = e.records
+  ma_opt = e.mesh_assets
+  if recs_opt != nil and ma_opt != nil
+    recs: Ptr[EngEntityRecord] = recs_opt
+    ma: Ptr[EngMeshAsset3D] = ma_opt
+    i: U32 = 0
+    while i < e.record_count
+      rec = &recs[i.to_usize]
+      if rec.pod.has_mesh3d != 0 and rec.pod.mesh3d.visible != 0
+        mid = rec.pod.mesh3d.mesh_id
+        if mid < e.mesh_asset_count
+          asset = &ma[mid.to_usize]
+          if asset.vertices != nil and asset.indices != nil and asset.vcount > 0 and asset.icount >= 3
+            drawn = osmium_h_corbel_draw_mesh(
+              cb_opt,
+              cam3d.position.x, cam3d.position.y, cam3d.position.z,
+              cam3d.yaw_rad, cam3d.pitch_rad, cam3d.fov_y_deg,
+              cam3d.near_z, cam3d.far_z,
+              sun3d.direction.x, sun3d.direction.y, sun3d.direction.z,
+              sun3d.ambient_intensity,
+              rec.pod.transform3d.world_position.x, rec.pod.transform3d.world_position.y, rec.pod.transform3d.world_position.z,
+              rec.pod.transform3d.rotation.x, rec.pod.transform3d.rotation.y, rec.pod.transform3d.rotation.z, rec.pod.transform3d.rotation.w,
+              rec.pod.transform3d.scale.x, rec.pod.transform3d.scale.y, rec.pod.transform3d.scale.z,
+              rec.pod.mesh3d.material.base_color.r, rec.pod.mesh3d.material.base_color.g, rec.pod.mesh3d.material.base_color.b, rec.pod.mesh3d.material.base_color.a,
+              rec.pod.mesh3d.material.roughness, rec.pod.mesh3d.material.metallic,
+              rec.pod.mesh3d.material.albedo_tex, rec.pod.mesh3d.material.uv_scale_x, rec.pod.mesh3d.material.uv_scale_y,
+              bitcast[Ptr[U8]?](asset.vertices), asset.vcount,
+              asset.indices, asset.icount
+            )
+            if drawn > 0
+              tris_total += drawn
+              draws_total += 1
+            end
+          end
+        end
+      end
+      if rec.pod.has_terrain3d != 0 and rec.terrain_height_count > 0
+        t_drawn = osmium_h_corbel_draw_terrain(
+          cb_opt,
+          cam3d.position.x, cam3d.position.y, cam3d.position.z,
+          cam3d.yaw_rad, cam3d.pitch_rad, cam3d.fov_y_deg,
+          cam3d.near_z, cam3d.far_z,
+          sun3d.direction.x, sun3d.direction.y, sun3d.direction.z,
+          sun3d.ambient_intensity,
+          rec.pod.transform3d.world_position.x, rec.pod.transform3d.world_position.y, rec.pod.transform3d.world_position.z,
+          rec.pod.terrain3d.grid_size, rec.pod.terrain3d.cell_meters, rec.pod.terrain3d.height_scale, rec.pod.terrain3d.layer_uv_scale,
+          rec.pod.terrain3d.layer_albedo_tex[0],
+          rec.terrain_heights, rec.terrain_height_count
+        )
+        if t_drawn > 0
+          tris_total += t_drawn
+          draws_total += 1
+        end
+      end
+      i += 1
+    end
+  end
+  uq_opt = e.ui_queue
+  if uq_opt != nil and e.ui_count > 0
+    uq: Ptr[EngUiDrawCommand] = uq_opt
+    ui: U32 = 0
+    while ui < e.ui_count
+      cmd = &uq[ui.to_usize]
+      if cmd.kind == eng_ui_rect
+        osmium_h_corbel_draw_ui_rect(
+          cb_opt,
+          cmd.rect.x, cmd.rect.y, cmd.rect.w, cmd.rect.h,
+          cmd.color.r, cmd.color.g, cmd.color.b, cmd.color.a
+        )
+      elsif cmd.kind == eng_ui_bar
+        osmium_h_corbel_draw_ui_rect(
+          cb_opt,
+          cmd.rect.x, cmd.rect.y, cmd.rect.w, cmd.rect.h,
+          cmd.secondary_color.r, cmd.secondary_color.g, cmd.secondary_color.b, cmd.secondary_color.a
+        )
+        frac = cmd.value
+        if frac < 0.0 frac = 0.0 end
+        if frac > 1.0 frac = 1.0 end
+        osmium_h_corbel_draw_ui_rect(
+          cb_opt,
+          cmd.rect.x, cmd.rect.y, cmd.rect.w * frac, cmd.rect.h,
+          cmd.color.r, cmd.color.g, cmd.color.b, cmd.color.a
+        )
+      elsif cmd.kind == eng_ui_text and cmd.text.len > 0
+        osmium_h_corbel_draw_ui_text(
+          cb_opt,
+          cmd.rect.x, cmd.rect.y, cmd.scale,
+          cmd.text.data, cmd.text.len,
+          cmd.color.r, cmd.color.g, cmd.color.b, cmd.color.a
+        )
+      end
+      ui += 1
+    end
+  end
+  if osmium_h_corbel_check_budget(cb_opt, draws_total, 0) != 0
+    eng_emit_log(e, 1, "Corbel frame budget exceeded (draw/VRAM limit)".cstr)
+  end
+  e.stats3d.camera_world_pos = cam3d.position
+  e.stats3d.draw_calls_3d = draws_total
+  e.stats3d.triangles_3d = tris_total
+end
+
+@[nogc]
 def eng_render_world_3d(e: Ptr[OsmiumEngine], force_headless_offscreen: U8) -> Void
   e.stats3d = OsmiumWorldStats3D.zero()
+  if e.corbel_r != nil
+    eng_render_world_3d_corbel(e)
+    return
+  end
   r3d_opt = e.vk_r3d
   h_ecs_opt = e.h_ecs
   if r3d_opt == nil or h_ecs_opt == nil return end
@@ -9675,7 +9850,19 @@ def eng_api_capture_viewport_png(ep: Ptr[Void]?, path_opt: Ptr[U8]?) -> I32
   rgba_opt: Ptr[U8]? = nil
   from_vk_buf = false
 
-  if e.vk_ctx != nil
+  if e.corbel_r != nil
+    is3d = e.h_ecs != nil and osmium_h_ecs_get_scene_mode(bitcast[Ptr[Void]](e.h_ecs)) == eng_scene_3d
+    if is3d
+      eng_ecs_propagate_hierarchy_3d(e)
+      eng_apply_environment3d(e, 0.0.to_f32)
+      eng_render_world_3d_corbel(e)
+    end
+    if osmium_h_corbel_capture_rgba8(e.corbel_r, &w, &h, &rgba_opt) != 0 and rgba_opt != nil
+      from_vk_buf = true
+    else
+      rgba_opt = nil
+    end
+  elsif e.vk_ctx != nil
     ctx = bitcast[Ptr[Void]](e.vk_ctx)
     vk_act: U8 = 0
     last_img: U32 = eng_u32_max
@@ -12357,6 +12544,10 @@ def osmium_engine_destroy(ep: Ptr[Void]?) -> Void
     osmium_save_destroy(e.save_store)
     e.save_store = nil
   end
+  if e.corbel_r != nil
+    osmium_h_corbel_destroy(e.corbel_r)
+    e.corbel_r = nil
+  end
   if e.vk_r3d != nil
     osmium_h_vkr3d_shutdown(e.vk_r3d)
     osmium_h_vkr3d_destroy(e.vk_r3d)
@@ -12531,7 +12722,23 @@ def osmium_engine_create(desc_opt: Ptr[OsmiumViewportDesc]?) -> Ptr[Void]?
   info_buf = StaticArray[U8, 2048].zero()
   gfx_ok = false
 
-  if req_backend == eng_gfx_d3d11
+  if req_backend == eng_gfx_corbel_sw or req_backend == eng_gfx_corbel_amdgpu
+    cmode: U8 = 0
+    if req_backend == eng_gfx_corbel_amdgpu
+      cmode = 1
+    end
+    cb_opt = osmium_h_corbel_create(cmode, w, h, &info_buf[0], 2048)
+    if cb_opt != nil
+      e.corbel_r = cb_opt
+      if cmode == 1
+        e.renderer_kind = eng_r2d_corbel_amdgpu
+      else
+        e.renderer_kind = eng_r2d_corbel_sw
+      end
+      eng_str_set(&gfx_info, &info_buf[0])
+      gfx_ok = true
+    end
+  elsif req_backend == eng_gfx_d3d11
     d3d_opt = osmium_h_d3d11_r2d_create()
     if d3d_opt != nil
       d3d: Ptr[Void] = d3d_opt
@@ -12627,30 +12834,32 @@ def osmium_engine_create(desc_opt: Ptr[OsmiumViewportDesc]?) -> Ptr[Void]?
     end
   end
 
-  # Initialize VkRenderer3D
-  r3d_opt = osmium_h_vkr3d_create()
-  if r3d_opt != nil
-    r3d: Ptr[Void] = r3d_opt
-    e.vk_r3d = r3d_opt
-    ctx3d_opt = e.vk_ctx
-    if ctx3d_opt == nil
-      ctx3d_opt = osmium_h_vkctx_create()
-      e.vk_ctx3d_owned = ctx3d_opt
-    end
-    r3d_info = StaticArray[U8, 1024].zero()
-    if osmium_h_vkr3d_init(r3d, ctx3d_opt, &r3d_info[0], 1024) != 0
-      eng_str_append(&gfx_info, " | ".cstr)
-      eng_str_append(&gfx_info, &r3d_info[0])
-    else
-      eng_str_append(&gfx_info, " | VkRenderer3D init warning: ".cstr)
-      eng_str_append(&gfx_info, &r3d_info[0])
-      if e.vk_ctx3d_owned == nil
-        fb_ctx = osmium_h_vkctx_create()
-        e.vk_ctx3d_owned = fb_ctx
-        fb_info = StaticArray[U8, 256].zero()
-        if osmium_h_vkr3d_init(r3d, fb_ctx, &fb_info[0], 256) != 0
-          eng_str_append(&gfx_info, " -> ".cstr)
-          eng_str_append(&gfx_info, &fb_info[0])
+  # Initialize VkRenderer3D (skipped under opt-in Corbel backend)
+  if e.corbel_r == nil
+    r3d_opt = osmium_h_vkr3d_create()
+    if r3d_opt != nil
+      r3d: Ptr[Void] = r3d_opt
+      e.vk_r3d = r3d_opt
+      ctx3d_opt = e.vk_ctx
+      if ctx3d_opt == nil
+        ctx3d_opt = osmium_h_vkctx_create()
+        e.vk_ctx3d_owned = ctx3d_opt
+      end
+      r3d_info = StaticArray[U8, 1024].zero()
+      if osmium_h_vkr3d_init(r3d, ctx3d_opt, &r3d_info[0], 1024) != 0
+        eng_str_append(&gfx_info, " | ".cstr)
+        eng_str_append(&gfx_info, &r3d_info[0])
+      else
+        eng_str_append(&gfx_info, " | VkRenderer3D init warning: ".cstr)
+        eng_str_append(&gfx_info, &r3d_info[0])
+        if e.vk_ctx3d_owned == nil
+          fb_ctx = osmium_h_vkctx_create()
+          e.vk_ctx3d_owned = fb_ctx
+          fb_info = StaticArray[U8, 256].zero()
+          if osmium_h_vkr3d_init(r3d, fb_ctx, &fb_info[0], 256) != 0
+            eng_str_append(&gfx_info, " -> ".cstr)
+            eng_str_append(&gfx_info, &fb_info[0])
+          end
         end
       end
     end

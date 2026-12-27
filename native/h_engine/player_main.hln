@@ -448,6 +448,12 @@ def pl_parse_backend(raw: Ptr[U8]?, out_be: Ptr[U8]) -> Bool
   if pl_strcmp(&low[0], "d3d11".cstr) == 0 or pl_strcmp(&low[0], "dx11".cstr) == 0
     out_be.* = 2; return true
   end
+  if pl_strcmp(&low[0], "corbel-sw".cstr) == 0 or pl_strcmp(&low[0], "corbel".cstr) == 0
+    out_be.* = 3; return true
+  end
+  if pl_strcmp(&low[0], "corbel-amdgpu".cstr) == 0
+    out_be.* = 4; return true
+  end
   false
 end
 
@@ -538,7 +544,7 @@ end
 
 @[nogc]
 def pl_print_usage(exe: Ptr[U8]) -> Void
-  _ = pl_printf("Usage: %s [--scene <path>] [--backend auto|vulkan|d3d11] [--physics builtin|jolt|auto] [--native-script <lib>] [--headless] [--fullscreen] [--windowed] [--max-frames N] [--fixed-dt SEC] [--fps HZ] [--width W] [--height H] [--title text] [--validation] [--help]\n".cstr, exe)
+  _ = pl_printf("Usage: %s [--scene <path>] [--backend auto|vulkan|d3d11|corbel-sw|corbel-amdgpu] [--physics builtin|jolt|auto] [--native-script <lib>] [--headless] [--fullscreen] [--windowed] [--max-frames N] [--fixed-dt SEC] [--fps HZ] [--width W] [--height H] [--title text] [--validation] [--help]\n".cstr, exe)
 end
 
 @[nogc]
@@ -568,7 +574,7 @@ def player_main(argc: I32, argv: Ptr[Ptr[U8]]) -> I32
       return 0
     elsif pl_strcmp(arg, "--scene".cstr) == 0 and i + 1 < argc
       i += 1; opt_scene = argv[i.to_usize]
-    elsif pl_strcmp(arg, "--backend".cstr) == 0 and i + 1 < argc
+    elsif (pl_strcmp(arg, "--backend".cstr) == 0 or pl_strcmp(arg, "--renderer".cstr) == 0) and i + 1 < argc
       i += 1; opt_backend = argv[i.to_usize]
     elsif pl_strcmp(arg, "--physics".cstr) == 0 and i + 1 < argc
       i += 1; opt_physics = argv[i.to_usize]
@@ -690,7 +696,7 @@ def player_main(argc: I32, argv: Ptr[Ptr[U8]]) -> I32
   end
   backend: U8 = 0
   if !pl_parse_backend(be_str, &backend)
-    _ = pl_puts("Invalid graphics backend (expected auto, vulkan, or d3d11)".cstr)
+    _ = pl_puts("Invalid graphics backend (expected auto, vulkan, d3d11, corbel-sw, or corbel-amdgpu)".cstr)
     return 1
   end
 

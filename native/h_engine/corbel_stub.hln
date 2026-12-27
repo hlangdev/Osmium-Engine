@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 buntatoes
+#
+# Freestanding stub for builds without a Corbel checkout (or non-Linux targets
+# where the Linux DRM amdgpu probe backend is unavailable).
+
+@[nogc]
+def cs_copy_cstr(dst: Ptr[U8], cap: Usize, src: Ptr[U8]) -> Void
+  if cap == 0
+    return
+  end
+  i: Usize = 0
+  while i + 1 < cap and src[i] != 0
+    dst[i] = src[i]
+    i += 1
+  end
+  dst[i] = 0
+end
+
+@[nogc]
+@[export("osmium_h_corbel_check_budget")]
+def osmium_h_corbel_check_budget(ptr: Ptr[Void]?, draws: U32, dispatches: U32) -> I32
+  -1
+end
+
+@[nogc]
+@[export("osmium_h_corbel_create")]
+def osmium_h_corbel_create(mode: U8, w: U32, h: U32, out_info: Ptr[U8], info_cap: Usize) -> Ptr[Void]?
+  cs_copy_cstr(out_info, info_cap, "Corbel backend unavailable (built without corbel checkout)".cstr)
+  nil
+end
+
+@[nogc]
+@[export("osmium_h_corbel_destroy")]
+def osmium_h_corbel_destroy(ptr: Ptr[Void]?) -> Void
+end
+
+@[nogc]
+@[export("osmium_h_corbel_size")]
+def osmium_h_corbel_size(ptr: Ptr[Void]?, out_w: Ptr[U32], out_h: Ptr[U32]) -> Void
+  out_w.* = 0
+  out_h.* = 0
+end
+
+@[nogc]
+@[export("osmium_h_corbel_resize")]
+def osmium_h_corbel_resize(ptr: Ptr[Void]?, w: U32, h: U32) -> Void
+end
+
+@[nogc]
+@[export("osmium_h_corbel_register_tex")]
+def osmium_h_corbel_register_tex(ptr: Ptr[Void]?) -> U32
+  0
+end
+
+@[nogc]
+@[export("osmium_h_corbel_upload_texture")]
+def osmium_h_corbel_upload_texture(ptr: Ptr[Void]?, w: U32, h: U32, px_opt: Ptr[U8]?) -> U32
+  0
+end
+
+@[nogc]
+@[export("osmium_h_corbel_clear_sky")]
+def osmium_h_corbel_clear_sky(
+  ptr: Ptr[Void]?,
+  zr: U8, zg: U8, zb: U8,
+  hr: U8, hg: U8, hb: U8
+) -> Void
+end
+
+@[nogc]
+@[export("osmium_h_corbel_draw_mesh")]
+def osmium_h_corbel_draw_mesh(
+  ptr: Ptr[Void]?,
+  cam_px: F64, cam_py: F64, cam_pz: F64,
+  cam_yaw: F32, cam_pitch: F32, cam_fov_deg: F32,
+  cam_near: F32, cam_far: F32,
+  sun_dx: F32, sun_dy: F32, sun_dz: F32,
+  amb_intensity: F32,
+  ent_px: F64, ent_py: F64, ent_pz: F64,
+  ent_qx: F32, ent_qy: F32, ent_qz: F32, ent_qw: F32,
+  ent_sx: F32, ent_sy: F32, ent_sz: F32,
+  base_r: U8, base_g: U8, base_b: U8, base_a: U8,
+  roughness: F32, metallic: F32,
+  albedo_tex: U32, uv_scale_x: F32, uv_scale_y: F32,
+  verts_ptr: Ptr[U8]?, vcount: U32,
+  idxs_ptr: Ptr[U32]?, icount: U32
+) -> U32
+  0
+end
+
+@[nogc]
+@[export("osmium_h_corbel_draw_terrain")]
+def osmium_h_corbel_draw_terrain(
+  ptr: Ptr[Void]?,
+  cam_px: F64, cam_py: F64, cam_pz: F64,
+  cam_yaw: F32, cam_pitch: F32, cam_fov_deg: F32,
+  cam_near: F32, cam_far: F32,
+  sun_dx: F32, sun_dy: F32, sun_dz: F32,
+  amb_intensity: F32,
+  ent_px: F64, ent_py: F64, ent_pz: F64,
+  grid_size: U32, cell_meters: F32, height_scale: F32, layer_uv_scale: F32,
+  layer0_tex: U32,
+  heights_opt: Ptr[F32]?, height_count: U32
+) -> U32
+  0
+end
+
+@[nogc]
+@[export("osmium_h_corbel_draw_ui_rect")]
+def osmium_h_corbel_draw_ui_rect(
+  ptr: Ptr[Void]?,
+  x: F32, y: F32, w: F32, h: F32,
+  cr: U8, cg: U8, cb: U8, ca: U8
+) -> Void
+end
+
+@[nogc]
+@[export("osmium_h_corbel_draw_ui_text")]
+def osmium_h_corbel_draw_ui_text(
+  ptr: Ptr[Void]?,
+  x: F32, y: F32, scale: F32,
+  text_opt: Ptr[U8]?, text_len: Usize,
+  cr: U8, cg: U8, cb: U8, ca: U8
+) -> Void
+end
+
+@[nogc]
+@[export("osmium_h_corbel_capture_rgba8")]
+def osmium_h_corbel_capture_rgba8(
+  ptr: Ptr[Void]?,
+  out_w: Ptr[U32],
+  out_h: Ptr[U32],
+  out_buf: Ptr[Ptr[U8]?]
+) -> I32
+  0
+end

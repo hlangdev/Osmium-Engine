@@ -1,0 +1,879 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 buntatoes
+#
+# Opt-in Corbel renderer adapter for Osmium Engine.
+# Uses Corbel's @[nogc] Pineda edge-function + z-buffer + Cook-Torrance
+# software rasterizer with near-plane clipping, tiled RGBA8 texture sampling,
+# heightfield terrain, bitmap HUD text, and hv_gate frame-budget checks.
+# Mode 1 (corbel-amdgpu) probes /dev/dri/renderD128 read-only without touching
+# Vulkan, OpenGL, Mesa, or Proton libraries, falling back to corbel-sw for 3D.
+
+import "abi" as abi
+import "backend_sw" as sw
+import "hv_gate" as hv_gate
+import "amdgpu/backend_amdgpu" as ag
+
+extern "C" def cr_calloc(n: Usize, sz: Usize) -> Ptr[U8]? = "calloc"
+extern "C" def cr_malloc(sz: Usize) -> Ptr[U8]? = "malloc"
+extern "C" def cr_free(p: Ptr[U8]?) -> Void = "free"
+extern "C" def cr_sinf(x: F32) -> F32 = "sinf"
+extern "C" def cr_cosf(x: F32) -> F32 = "cosf"
+extern "C" def cr_tanf(x: F32) -> F32 = "tanf"
+extern "C" def cr_build_font(out_rgba: Ptr[U8]?) -> Void = "osmium_h_build_builtin_font_rgba8"
+
+const cr_max_textures: Usize = 512
+
+@[repr(C)]
+struct CorbelVec3
+  x: F32
+  y: F32
+  z: F32
+end
+
+@[repr(C)]
+struct CorbelQuat
+  x: F32
+  y: F32
+  z: F32
+  w: F32
+end
+
+@[repr(C)]
+struct CorbelClipVert
+  cx: F32
+  cy: F32
+  cz: F32
+  nx: F32
+  ny: F32
+  nz: F32
+  u: F32
+  v: F32
+end
+
+@[repr(C)]
+struct CorbelOsmiumVertex
+  px: F32
+  py: F32
+  pz: F32
+  nx: F32
+  ny: F32
+  nz: F32
+  tx: F32
+  ty: F32
+  tz: F32
+  tw: F32
+  u: F32
+  v: F32
+  j0: U16
+  j1: U16
+  j2: U16
+  j3: U16
+  w0: U16
+  w1: U16
+  w2: U16
+  w3: U16
+end
+
+static_assert(sizeof[CorbelOsmiumVertex]() == 64, "CorbelOsmiumVertex must be 64 bytes")
+
+struct CorbelTexSlot
+  width: U32
+  height: U32
+  byte_len: Usize
+  pixels: Ptr[U8]?
+end
+
+struct CorbelEngineRenderer
+  mode: U8
+  amdgpu_ok: U8
+  pad0: U16
+  width: U32
+  height: U32
+  next_tex_id: U32
+  pixels: Ptr[U8]?
+  pixel_bytes: Usize
+  depth: Ptr[F32]?
+  depth_count: Usize
+  tex_bytes_total: U64
+  font_rgba: StaticArray[U8, 24576]
+  tex_slots: StaticArray[CorbelTexSlot, 512]
+  amdgpu_dev: ag.AmdgpuDevice
+  raster_state: sw.SwRasterState
+end
+
+@[nogc]
+def cr_copy_cstr(dst: Ptr[U8], cap: Usize, src: Ptr[U8]) -> Void
+  if cap == 0
+    return
+  end
+  i: Usize = 0
+  while i + 1 < cap && src[i] != 0
+    dst[i] = src[i]
+    i += 1
+  end
+  dst[i] = 0
+end
+
+@[nogc]
+def cr_alloc_buffers(r: Ptr[CorbelEngineRenderer], w: U32, h: U32) -> Bool
+  if w == 0 || h == 0
+    return false
+  end
+  count = w.to_usize * h.to_usize
+  pbytes = count * 4
+  dbytes = count * 4
+  px_opt = cr_calloc(1, pbytes)
+  dp_opt = cr_calloc(1, dbytes)
+  if px_opt == nil || dp_opt == nil
+    cr_free(px_opt)
+    cr_free(dp_opt)
+    return false
+  end
+  cr_free(r.pixels)
+  cr_free(bitcast[Ptr[U8]?](r.depth))
+  r.width = w
+  r.height = h
+  r.pixels = px_opt
+  r.pixel_bytes = pbytes
+  r.depth = bitcast[Ptr[F32]?](dp_opt)
+  r.depth_count = count
+  true
+end
+
+@[nogc]
+def cr_quat_rotate(q: CorbelQuat, v: CorbelVec3) -> CorbelVec3
+  tx = 2.0 * (q.y * v.z - q.z * v.y)
+  ty = 2.0 * (q.z * v.x - q.x * v.z)
+  tz = 2.0 * (q.x * v.y - q.y * v.x)
+  cx = q.y * tz - q.z * ty
+  cy = q.z * tx - q.x * tz
+  cz = q.x * ty - q.y * tx
+  CorbelVec3.new(v.x + q.w * tx + cx, v.y + q.w * ty + cy, v.z + q.w * tz + cz)
+end
+
+@[nogc]
+def cr_dot3(ax: F32, ay: F32, az: F32, bx: F32, by: F32, bz: F32) -> F32
+  ax * bx + ay * by + az * bz
+end
+
+@[nogc]
+def cr_lerp_clip(a: CorbelClipVert, b: CorbelClipVert, t: F32) -> CorbelClipVert
+  it = 1.0 - t
+  CorbelClipVert.new(
+    a.cx * it + b.cx * t,
+    a.cy * it + b.cy * t,
+    a.cz * it + b.cz * t,
+    a.nx * it + b.nx * t,
+    a.ny * it + b.ny * t,
+    a.nz * it + b.nz * t,
+    a.u * it + b.u * t,
+    a.v * it + b.v * t
+  )
+end
+
+@[nogc]
+def cr_lookup_tex(r: Ptr[CorbelEngineRenderer], tex_id: U32, out_tex: Ptr[sw.SwTexture2D]) -> Bool
+  if tex_id == 0
+    return false
+  end
+  idx = tex_id.to_usize
+  if idx >= cr_max_textures
+    return false
+  end
+  slot = r.tex_slots[idx]
+  px_opt = slot.pixels
+  if px_opt == nil || slot.width == 0 || slot.height == 0
+    return false
+  end
+  out_tex[0] = sw.SwTexture2D.new(slot.width, slot.height, px_opt, slot.byte_len, abi.corbel_sample_nearest, 1)
+  true
+end
+
+@[nogc]
+def cr_raster_clipped_tri(
+  surf: Ptr[sw.SwSurface],
+  v0: CorbelClipVert,
+  v1: CorbelClipVert,
+  v2: CorbelClipVert,
+  f: F32,
+  aspect: F32,
+  near_z: F32,
+  far_z: F32,
+  inv_zrange: F32,
+  cr_f: F32, cg_f: F32, cb_f: F32, ca_f: F32,
+  tex: Ptr[sw.SwTexture2D]?,
+  st: sw.SwRasterState
+) -> U32
+  if v0.cz >= far_z && v1.cz >= far_z && v2.cz >= far_z
+    return 0
+  end
+  in_arr = StaticArray[CorbelClipVert, 3].zero()
+  in_arr[0] = v0
+  in_arr[1] = v1
+  in_arr[2] = v2
+
+  out_arr = StaticArray[CorbelClipVert, 4].zero()
+  out_n: Usize = 0
+  i: Usize = 0
+  while i < 3
+    cur = in_arr[i]
+    nxt = in_arr[(i + 1) % 3]
+    c_in = cur.cz >= near_z
+    n_in = nxt.cz >= near_z
+    if c_in && n_in
+      if out_n < 4
+        out_arr[out_n] = nxt
+        out_n += 1
+      end
+    elsif c_in && !n_in
+      denom = cur.cz - nxt.cz
+      t: F32 = 0.0
+      if denom > 0.00001
+        t = (cur.cz - near_z) / denom
+      end
+      if out_n < 4
+        out_arr[out_n] = cr_lerp_clip(cur, nxt, t)
+        out_n += 1
+      end
+    elsif !c_in && n_in
+      denom = nxt.cz - cur.cz
+      t: F32 = 0.0
+      if denom > 0.00001
+        t = (near_z - cur.cz) / denom
+      end
+      if out_n < 4
+        out_arr[out_n] = cr_lerp_clip(cur, nxt, t)
+        out_n += 1
+      end
+      if out_n < 4
+        out_arr[out_n] = nxt
+        out_n += 1
+      end
+    end
+    i += 1
+  end
+
+  if out_n < 3
+    return 0
+  end
+
+  fa = f / aspect
+  a = out_arr[0]
+  va = abi.CorbelVertex.new(a.cx * fa, a.cy * f, (a.cz - near_z) * inv_zrange * a.cz, a.nx, a.ny, a.nz, a.u, a.v, cr_f, cg_f, cb_f, ca_f)
+  drawn: U32 = 0
+  k: Usize = 1
+  while k + 1 < out_n
+    b = out_arr[k]
+    c = out_arr[k + 1]
+    vb = abi.CorbelVertex.new(b.cx * fa, b.cy * f, (b.cz - near_z) * inv_zrange * b.cz, b.nx, b.ny, b.nz, b.u, b.v, cr_f, cg_f, cb_f, ca_f)
+    vc = abi.CorbelVertex.new(c.cx * fa, c.cy * f, (c.cz - near_z) * inv_zrange * c.cz, c.nx, c.ny, c.nz, c.u, c.v, cr_f, cg_f, cb_f, ca_f)
+    if sw.raster_triangle_ndc(surf, va, vb, vc, a.cz, b.cz, c.cz, tex, st) > 0
+      drawn += 1
+    end
+    k += 1
+  end
+  drawn
+end
+
+@[nogc]
+@[export("osmium_h_corbel_check_budget")]
+def osmium_h_corbel_check_budget(ptr: Ptr[Void]?, draws: U32, dispatches: U32) -> I32
+  if ptr == nil
+    return abi.corbel_err_invalid_arg
+  end
+  r = bitcast[Ptr[CorbelEngineRenderer]](ptr)
+  vram_mib = (r.tex_bytes_total + r.pixel_bytes.to_u64 + r.depth_count.to_u64 * 4) / (1024 * 1024)
+  hv_gate.check_frame_budget(draws, dispatches, vram_mib)
+end
+
+@[nogc]
+@[export("osmium_h_corbel_create")]
+def osmium_h_corbel_create(mode: U8, w: U32, h: U32, out_info: Ptr[U8], info_cap: Usize) -> Ptr[Void]?
+  mem_opt = cr_calloc(1, sizeof[CorbelEngineRenderer]())
+  if mem_opt == nil
+    return nil
+  end
+  r = bitcast[Ptr[CorbelEngineRenderer]](mem_opt)
+  r.mode = mode
+  r.next_tex_id = 1
+  r.amdgpu_dev.fd = -1
+  r.raster_state = sw.default_raster_state()
+  r.raster_state.use_lighting = 1
+  r.raster_state.cull = abi.corbel_cull_none
+  cr_build_font(&r.font_rgba[0])
+  if !cr_alloc_buffers(r, w, h)
+    cr_free(mem_opt)
+    return nil
+  end
+  if mode == 1
+    if ag.open_render_node(&r.amdgpu_dev) == abi.corbel_ok
+      r.amdgpu_ok = 1
+      cr_copy_cstr(out_info, info_cap, "Corbel 0.1.0 (corbel-amdgpu probe OK; sw raster active for 3D scene)")
+    else
+      cr_copy_cstr(out_info, info_cap, "Corbel 0.1.0 (corbel-amdgpu unavailable; falling back to corbel-sw)")
+    end
+  else
+    cr_copy_cstr(out_info, info_cap, "Corbel 0.1.0 (corbel-sw rasterizer)")
+  end
+  bitcast[Ptr[Void]?](mem_opt)
+end
+
+@[nogc]
+@[export("osmium_h_corbel_destroy")]
+def osmium_h_corbel_destroy(ptr: Ptr[Void]?) -> Void
+  if ptr == nil
+    return
+  end
+  r = bitcast[Ptr[CorbelEngineRenderer]](ptr)
+  if r.amdgpu_ok != 0
+    ag.close_device(&r.amdgpu_dev)
+    r.amdgpu_ok = 0
+  end
+  i: Usize = 0
+  while i < cr_max_textures
+    cr_free(r.tex_slots[i].pixels)
+    r.tex_slots[i].pixels = nil
+    i += 1
+  end
+  cr_free(r.pixels)
+  cr_free(bitcast[Ptr[U8]?](r.depth))
+  cr_free(bitcast[Ptr[U8]?](ptr))
+end
+
+@[nogc]
+@[export("osmium_h_corbel_size")]
+def osmium_h_corbel_size(ptr: Ptr[Void]?, out_w: Ptr[U32], out_h: Ptr[U32]) -> Void
+  if ptr == nil
+    out_w.* = 0
+    out_h.* = 0
+    return
+  end
+  r = bitcast[Ptr[CorbelEngineRenderer]](ptr)
+  out_w.* = r.width
+  out_h.* = r.height
+end
+
+@[nogc]
+@[export("osmium_h_corbel_resize")]
+def osmium_h_corbel_resize(ptr: Ptr[Void]?, w: U32, h: U32) -> Void
+  if ptr == nil || w == 0 || h == 0
+    return
+  end
+  r = bitcast[Ptr[CorbelEngineRenderer]](ptr)
+  if r.width == w && r.height == h
+    return
+  end
+  _ = cr_alloc_buffers(r, w, h)
+end
+
+@[nogc]
+@[export("osmium_h_corbel_register_tex")]
+def osmium_h_corbel_register_tex(ptr: Ptr[Void]?) -> U32
+  if ptr == nil
+    return 0
+  end
+  r = bitcast[Ptr[CorbelEngineRenderer]](ptr)
+  tid = r.next_tex_id
+  r.next_tex_id += 1
+  tid
+end
+
+@[nogc]
+@[export("osmium_h_corbel_upload_texture")]
+def osmium_h_corbel_upload_texture(ptr: Ptr[Void]?, w: U32, h: U32, px_opt: Ptr[U8]?) -> U32
+  if ptr == nil || w == 0 || h == 0
+    return 0
+  end
+  r = bitcast[Ptr[CorbelEngineRenderer]](ptr)
+  tid = r.next_tex_id
+  r.next_tex_id += 1
+  if px_opt == nil || tid.to_usize >= cr_max_textures
+    return tid
+  end
+  nbytes = w.to_usize * h.to_usize * 4
+  if nbytes == 0 || nbytes > 67108864
+    return tid
+  end
+  copy_opt = cr_malloc(nbytes)
+  if copy_opt == nil
+    return tid
+  end
+  src: Ptr[U8] = px_opt
+  dst: Ptr[U8] = copy_opt
+  i: Usize = 0
+  while i < nbytes
+    dst[i] = src[i]
+    i += 1
+  end
+  r.tex_slots[tid.to_usize] = CorbelTexSlot.new(w, h, nbytes, copy_opt)
+  r.tex_bytes_total += nbytes.to_u64
+  tid
+end
+
+@[nogc]
+@[export("osmium_h_corbel_clear_sky")]
+def osmium_h_corbel_clear_sky(
+  ptr: Ptr[Void]?,
+  zr: U8, zg: U8, zb: U8,
+  hr: U8, hg: U8, hb: U8
+) -> Void
+  if ptr == nil
+    return
+  end
+  r = bitcast[Ptr[CorbelEngineRenderer]](ptr)
+  px_opt = r.pixels
+  dp_opt = r.depth
+  if px_opt == nil || dp_opt == nil
+    return
+  end
+  px: Ptr[U8] = px_opt
+  dp: Ptr[F32] = dp_opt
+  w = r.width
+  h = r.height
+  inv_h: F32 = 1.0
+  if h > 1
+    inv_h = 1.0.to_f32 / (h - 1).to_f32
+  end
+  y: U32 = 0
+  while y < h
+    t = y.to_f32 * inv_h
+    it = 1.0 - t
+    cr = (zr.to_f32 * it + hr.to_f32 * t).to_u8
+    cg = (zg.to_f32 * it + hg.to_f32 * t).to_u8
+    cb = (zb.to_f32 * it + hb.to_f32 * t).to_u8
+    row_base = y.to_usize * w.to_usize
+    x: U32 = 0
+    while x < w
+      idx = row_base + x.to_usize
+      off = idx * 4
+      px[off + 0] = cr
+      px[off + 1] = cg
+      px[off + 2] = cb
+      px[off + 3] = 255
+      dp[idx] = 1.0
+      x += 1
+    end
+    y += 1
+  end
+end
+
+@[nogc]
+@[export("osmium_h_corbel_draw_mesh")]
+def osmium_h_corbel_draw_mesh(
+  ptr: Ptr[Void]?,
+  cam_px: F64, cam_py: F64, cam_pz: F64,
+  cam_yaw: F32, cam_pitch: F32, cam_fov_deg: F32,
+  cam_near: F32, cam_far: F32,
+  sun_dx: F32, sun_dy: F32, sun_dz: F32,
+  amb_intensity: F32,
+  ent_px: F64, ent_py: F64, ent_pz: F64,
+  ent_qx: F32, ent_qy: F32, ent_qz: F32, ent_qw: F32,
+  ent_sx: F32, ent_sy: F32, ent_sz: F32,
+  base_r: U8, base_g: U8, base_b: U8, base_a: U8,
+  roughness: F32, metallic: F32,
+  albedo_tex: U32, uv_scale_x: F32, uv_scale_y: F32,
+  verts_ptr: Ptr[U8]?, vcount: U32,
+  idxs_ptr: Ptr[U32]?, icount: U32
+) -> U32
+  if ptr == nil || verts_ptr == nil || idxs_ptr == nil || vcount == 0 || icount < 3
+    return 0
+  end
+  r = bitcast[Ptr[CorbelEngineRenderer]](ptr)
+  px_opt = r.pixels
+  dp_opt = r.depth
+  if px_opt == nil || dp_opt == nil
+    return 0
+  end
+  surf = sw.SwSurface.new(r.width, r.height, abi.corbel_fmt_rgba8_unorm, px_opt, r.pixel_bytes, dp_opt, r.depth_count)
+
+  cp = cr_cosf(cam_pitch)
+  sp = cr_sinf(cam_pitch)
+  cy = cr_cosf(cam_yaw)
+  sy = cr_sinf(cam_yaw)
+  fwd_x = sy * cp
+  fwd_y = sp
+  fwd_z = -cy * cp
+
+  right_x = cy
+  right_y: F32 = 0.0
+  right_z = sy
+
+  up_x = right_y * fwd_z - right_z * fwd_y
+  up_y = right_z * fwd_x - right_x * fwd_z
+  up_z = right_x * fwd_y - right_y * fwd_x
+
+  aspect = r.width.to_f32 / sw.f32_max(r.height.to_f32, 1.0)
+  fov_rad = cam_fov_deg * 0.0174532925
+  f = 1.0.to_f32 / sw.f32_max(cr_tanf(fov_rad * 0.5), 0.001)
+  near_z = sw.f32_max(cam_near, 0.05)
+  far_z = sw.f32_max(cam_far, near_z + 1.0)
+  inv_zrange = 1.0.to_f32 / (far_z - near_z)
+
+  q = CorbelQuat.new(ent_qx, ent_qy, ent_qz, ent_qw)
+  dx_ent = (ent_px - cam_px).to_f32
+  dy_ent = (ent_py - cam_py).to_f32
+  dz_ent = (ent_pz - cam_pz).to_f32
+
+  cr_f = base_r.to_f32 / 255.0
+  cg_f = base_g.to_f32 / 255.0
+  cb_f = base_b.to_f32 / 255.0
+  ca_f = base_a.to_f32 / 255.0
+  usx = uv_scale_x
+  usy = uv_scale_y
+  if usx == 0.0 usx = 1.0 end
+  if usy == 0.0 usy = 1.0 end
+
+  st = r.raster_state
+  st.light_dx = -sun_dx
+  st.light_dy = -sun_dy
+  st.light_dz = -sun_dz
+  st.ambient = sw.f32_clamp(amb_intensity, 0.14, 0.85)
+  st.roughness = sw.f32_clamp(roughness, 0.08, 1.0)
+  st.metallic = sw.f32_clamp(metallic, 0.0, 1.0)
+  st.use_lighting = 1
+
+  tex_obj = sw.SwTexture2D.zero()
+  tex_ptr: Ptr[sw.SwTexture2D]? = nil
+  if cr_lookup_tex(r, albedo_tex, &tex_obj)
+    tex_ptr = &tex_obj
+  end
+
+  verts = bitcast[Ptr[CorbelOsmiumVertex]](verts_ptr)
+  idxs: Ptr[U32] = idxs_ptr
+  tris_drawn: U32 = 0
+  i: U32 = 0
+  while i + 2 < icount
+    i0 = idxs[i.to_usize]
+    i1 = idxs[i.to_usize + 1]
+    i2 = idxs[i.to_usize + 2]
+    if i0 < vcount && i1 < vcount && i2 < vcount
+      sv0 = verts[i0.to_usize]
+      sv1 = verts[i1.to_usize]
+      sv2 = verts[i2.to_usize]
+
+      p0_l = cr_quat_rotate(q, CorbelVec3.new(sv0.px * ent_sx, sv0.py * ent_sy, sv0.pz * ent_sz))
+      p1_l = cr_quat_rotate(q, CorbelVec3.new(sv1.px * ent_sx, sv1.py * ent_sy, sv1.pz * ent_sz))
+      p2_l = cr_quat_rotate(q, CorbelVec3.new(sv2.px * ent_sx, sv2.py * ent_sy, sv2.pz * ent_sz))
+
+      w0x = p0_l.x + dx_ent
+      w0y = p0_l.y + dy_ent
+      w0z = p0_l.z + dz_ent
+      w1x = p1_l.x + dx_ent
+      w1y = p1_l.y + dy_ent
+      w1z = p1_l.z + dz_ent
+      w2x = p2_l.x + dx_ent
+      w2y = p2_l.y + dy_ent
+      w2z = p2_l.z + dz_ent
+
+      n0 = cr_quat_rotate(q, CorbelVec3.new(sv0.nx, sv0.ny, sv0.nz))
+      n1 = cr_quat_rotate(q, CorbelVec3.new(sv1.nx, sv1.ny, sv1.nz))
+      n2 = cr_quat_rotate(q, CorbelVec3.new(sv2.nx, sv2.ny, sv2.nz))
+
+      cv0 = CorbelClipVert.new(
+        cr_dot3(w0x, w0y, w0z, right_x, right_y, right_z),
+        cr_dot3(w0x, w0y, w0z, up_x, up_y, up_z),
+        cr_dot3(w0x, w0y, w0z, fwd_x, fwd_y, fwd_z),
+        n0.x, n0.y, n0.z, sv0.u * usx, sv0.v * usy
+      )
+      cv1 = CorbelClipVert.new(
+        cr_dot3(w1x, w1y, w1z, right_x, right_y, right_z),
+        cr_dot3(w1x, w1y, w1z, up_x, up_y, up_z),
+        cr_dot3(w1x, w1y, w1z, fwd_x, fwd_y, fwd_z),
+        n1.x, n1.y, n1.z, sv1.u * usx, sv1.v * usy
+      )
+      cv2 = CorbelClipVert.new(
+        cr_dot3(w2x, w2y, w2z, right_x, right_y, right_z),
+        cr_dot3(w2x, w2y, w2z, up_x, up_y, up_z),
+        cr_dot3(w2x, w2y, w2z, fwd_x, fwd_y, fwd_z),
+        n2.x, n2.y, n2.z, sv2.u * usx, sv2.v * usy
+      )
+
+      tris_drawn += cr_raster_clipped_tri(&surf, cv0, cv1, cv2, f, aspect, near_z, far_z, inv_zrange, cr_f, cg_f, cb_f, ca_f, tex_ptr, st)
+    end
+    i += 3
+  end
+  tris_drawn
+end
+
+@[nogc]
+@[export("osmium_h_corbel_draw_terrain")]
+def osmium_h_corbel_draw_terrain(
+  ptr: Ptr[Void]?,
+  cam_px: F64, cam_py: F64, cam_pz: F64,
+  cam_yaw: F32, cam_pitch: F32, cam_fov_deg: F32,
+  cam_near: F32, cam_far: F32,
+  sun_dx: F32, sun_dy: F32, sun_dz: F32,
+  amb_intensity: F32,
+  ent_px: F64, ent_py: F64, ent_pz: F64,
+  grid_size: U32, cell_meters: F32, height_scale: F32, layer_uv_scale: F32,
+  layer0_tex: U32,
+  heights_opt: Ptr[F32]?, height_count: U32
+) -> U32
+  if ptr == nil || heights_opt == nil || grid_size < 2 || cell_meters <= 0.0
+    return 0
+  end
+  need = grid_size * grid_size
+  if height_count < need
+    return 0
+  end
+  r = bitcast[Ptr[CorbelEngineRenderer]](ptr)
+  px_opt = r.pixels
+  dp_opt = r.depth
+  if px_opt == nil || dp_opt == nil
+    return 0
+  end
+  surf = sw.SwSurface.new(r.width, r.height, abi.corbel_fmt_rgba8_unorm, px_opt, r.pixel_bytes, dp_opt, r.depth_count)
+  heights: Ptr[F32] = heights_opt
+
+  cp = cr_cosf(cam_pitch)
+  sp = cr_sinf(cam_pitch)
+  cy = cr_cosf(cam_yaw)
+  sy = cr_sinf(cam_yaw)
+  fwd_x = sy * cp
+  fwd_y = sp
+  fwd_z = -cy * cp
+  right_x = cy
+  right_y: F32 = 0.0
+  right_z = sy
+  up_x = right_y * fwd_z - right_z * fwd_y
+  up_y = right_z * fwd_x - right_x * fwd_z
+  up_z = right_x * fwd_y - right_y * fwd_x
+
+  aspect = r.width.to_f32 / sw.f32_max(r.height.to_f32, 1.0)
+  fov_rad = cam_fov_deg * 0.0174532925
+  f = 1.0.to_f32 / sw.f32_max(cr_tanf(fov_rad * 0.5), 0.001)
+  near_z = sw.f32_max(cam_near, 0.05)
+  far_z = sw.f32_max(cam_far, near_z + 1.0)
+  inv_zrange = 1.0.to_f32 / (far_z - near_z)
+
+  half_span = (grid_size - 1).to_f32 * cell_meters * 0.5
+  dx_ent = (ent_px - cam_px).to_f32
+  dy_ent = (ent_py - cam_py).to_f32
+  dz_ent = (ent_pz - cam_pz).to_f32
+  uv_sc = layer_uv_scale
+  if uv_sc <= 0.0 uv_sc = 0.2 end
+
+  st = r.raster_state
+  st.light_dx = -sun_dx
+  st.light_dy = -sun_dy
+  st.light_dz = -sun_dz
+  st.ambient = sw.f32_clamp(amb_intensity, 0.16, 0.85)
+  st.roughness = 0.88
+  st.metallic = 0.0
+  st.use_lighting = 1
+
+  tex_obj = sw.SwTexture2D.zero()
+  tex_ptr: Ptr[sw.SwTexture2D]? = nil
+  base_r: F32 = 0.42
+  base_g: F32 = 0.43
+  base_b: F32 = 0.40
+  if cr_lookup_tex(r, layer0_tex, &tex_obj)
+    tex_ptr = &tex_obj
+    base_r = 1.0
+    base_g = 1.0
+    base_b = 1.0
+  end
+
+  step: U32 = 1
+  if grid_size > 65
+    step = 2
+  end
+  tris_drawn: U32 = 0
+  gz: U32 = 0
+  while gz + step < grid_size
+    gx: U32 = 0
+    while gx + step < grid_size
+      h00 = heights[(gz * grid_size + gx).to_usize] * height_scale
+      h10 = heights[(gz * grid_size + gx + step).to_usize] * height_scale
+      h01 = heights[((gz + step) * grid_size + gx).to_usize] * height_scale
+      h11 = heights[((gz + step) * grid_size + gx + step).to_usize] * height_scale
+
+      wx0 = gx.to_f32 * cell_meters - half_span + dx_ent
+      wx1 = (gx + step).to_f32 * cell_meters - half_span + dx_ent
+      wz0 = gz.to_f32 * cell_meters - half_span + dz_ent
+      wz1 = (gz + step).to_f32 * cell_meters - half_span + dz_ent
+
+      wy00 = h00 + dy_ent
+      wy10 = h10 + dy_ent
+      wy01 = h01 + dy_ent
+      wy11 = h11 + dy_ent
+
+      span = cell_meters * step.to_f32
+      nx = (h00 - h10) / span
+      nz = (h00 - h01) / span
+      ny: F32 = 1.0
+
+      v00 = CorbelClipVert.new(
+        cr_dot3(wx0, wy00, wz0, right_x, right_y, right_z),
+        cr_dot3(wx0, wy00, wz0, up_x, up_y, up_z),
+        cr_dot3(wx0, wy00, wz0, fwd_x, fwd_y, fwd_z),
+        nx, ny, nz, wx0 * uv_sc, wz0 * uv_sc
+      )
+      v10 = CorbelClipVert.new(
+        cr_dot3(wx1, wy10, wz0, right_x, right_y, right_z),
+        cr_dot3(wx1, wy10, wz0, up_x, up_y, up_z),
+        cr_dot3(wx1, wy10, wz0, fwd_x, fwd_y, fwd_z),
+        nx, ny, nz, wx1 * uv_sc, wz0 * uv_sc
+      )
+      v01 = CorbelClipVert.new(
+        cr_dot3(wx0, wy01, wz1, right_x, right_y, right_z),
+        cr_dot3(wx0, wy01, wz1, up_x, up_y, up_z),
+        cr_dot3(wx0, wy01, wz1, fwd_x, fwd_y, fwd_z),
+        nx, ny, nz, wx0 * uv_sc, wz1 * uv_sc
+      )
+      v11 = CorbelClipVert.new(
+        cr_dot3(wx1, wy11, wz1, right_x, right_y, right_z),
+        cr_dot3(wx1, wy11, wz1, up_x, up_y, up_z),
+        cr_dot3(wx1, wy11, wz1, fwd_x, fwd_y, fwd_z),
+        nx, ny, nz, wx1 * uv_sc, wz1 * uv_sc
+      )
+      tris_drawn += cr_raster_clipped_tri(&surf, v00, v10, v11, f, aspect, near_z, far_z, inv_zrange, base_r, base_g, base_b, 1.0, tex_ptr, st)
+      tris_drawn += cr_raster_clipped_tri(&surf, v00, v11, v01, f, aspect, near_z, far_z, inv_zrange, base_r, base_g, base_b, 1.0, tex_ptr, st)
+      gx += step
+    end
+    gz += step
+  end
+  tris_drawn
+end
+
+@[nogc]
+@[export("osmium_h_corbel_draw_ui_rect")]
+def osmium_h_corbel_draw_ui_rect(
+  ptr: Ptr[Void]?,
+  x: F32, y: F32, w: F32, h: F32,
+  cr: U8, cg: U8, cb: U8, ca: U8
+) -> Void
+  if ptr == nil || w <= 0.0 || h <= 0.0
+    return
+  end
+  r = bitcast[Ptr[CorbelEngineRenderer]](ptr)
+  px_opt = r.pixels
+  dp_opt = r.depth
+  if px_opt == nil || dp_opt == nil
+    return
+  end
+  surf = sw.SwSurface.new(r.width, r.height, abi.corbel_fmt_rgba8_unorm, px_opt, r.pixel_bytes, dp_opt, r.depth_count)
+  x0 = x.to_i32
+  y0 = y.to_i32
+  x1 = (x + w).to_i32
+  y1 = (y + h).to_i32
+  if x0 < 0 x0 = 0 end
+  if y0 < 0 y0 = 0 end
+  if x1 > r.width.to_i32 x1 = r.width.to_i32 end
+  if y1 > r.height.to_i32 y1 = r.height.to_i32 end
+  rf = cr.to_f32 / 255.0
+  gf = cg.to_f32 / 255.0
+  bf = cb.to_f32 / 255.0
+  af = ca.to_f32 / 255.0
+  py = y0
+  while py < y1
+    px = x0
+    while px < x1
+      surf.write_rgba_blended(px.to_u32, py.to_u32, rf, gf, bf, af, abi.corbel_blend_alpha)
+      px += 1
+    end
+    py += 1
+  end
+end
+
+@[nogc]
+@[export("osmium_h_corbel_draw_ui_text")]
+def osmium_h_corbel_draw_ui_text(
+  ptr: Ptr[Void]?,
+  x: F32, y: F32, scale: F32,
+  text_opt: Ptr[U8]?, text_len: Usize,
+  cr: U8, cg: U8, cb: U8, ca: U8
+) -> Void
+  if ptr == nil || text_opt == nil || text_len == 0
+    return
+  end
+  r = bitcast[Ptr[CorbelEngineRenderer]](ptr)
+  px_opt = r.pixels
+  dp_opt = r.depth
+  if px_opt == nil || dp_opt == nil
+    return
+  end
+  surf = sw.SwSurface.new(r.width, r.height, abi.corbel_fmt_rgba8_unorm, px_opt, r.pixel_bytes, dp_opt, r.depth_count)
+  text: Ptr[U8] = text_opt
+  sc_f = scale
+  if sc_f < 1.0 sc_f = 1.0 end
+  if sc_f > 6.0 sc_f = 6.0 end
+  sc = sc_f.to_i32
+  # Advance by 6px * float scale to match Osmium's UI layout spacing.
+  adv_f = sc_f * 6.0
+  rf = cr.to_f32 / 255.0
+  gf = cg.to_f32 / 255.0
+  bf = cb.to_f32 / 255.0
+  af = ca.to_f32 / 255.0
+  cur_x_f = x
+  base_y = y.to_i32
+  i: Usize = 0
+  while i < text_len
+    ch = text[i]
+    cur_x = cur_x_f.to_i32
+    if ch >= 32 && ch <= 127
+      gi = (ch - 32).to_u32
+      cell_x = (gi % 16) * 8
+      cell_y = (gi / 16) * 8
+      gy: U32 = 0
+      while gy < 7
+        gx: U32 = 0
+        while gx < 5
+          fidx = ((cell_y + 1 + gy).to_usize * 128 + (cell_x + 1 + gx).to_usize) * 4
+          if r.font_rgba[fidx + 3] > 0
+            sy: I32 = 0
+            while sy < sc
+              sx: I32 = 0
+              while sx < sc
+                px = cur_x + gx.to_i32 * sc + sx
+                py = base_y + gy.to_i32 * sc + sy
+                if px >= 0 && py >= 0 && px < r.width.to_i32 && py < r.height.to_i32
+                  surf.write_rgba_blended(px.to_u32, py.to_u32, rf, gf, bf, af, abi.corbel_blend_alpha)
+                end
+                sx += 1
+              end
+              sy += 1
+            end
+          end
+          gx += 1
+        end
+        gy += 1
+      end
+    end
+    cur_x_f += adv_f
+    i += 1
+  end
+end
+
+@[nogc]
+@[export("osmium_h_corbel_capture_rgba8")]
+def osmium_h_corbel_capture_rgba8(
+  ptr: Ptr[Void]?,
+  out_w: Ptr[U32],
+  out_h: Ptr[U32],
+  out_buf: Ptr[Ptr[U8]?]
+) -> I32
+  if ptr == nil
+    return 0
+  end
+  r = bitcast[Ptr[CorbelEngineRenderer]](ptr)
+  px_opt = r.pixels
+  if px_opt == nil || r.pixel_bytes == 0
+    return 0
+  end
+  copy_opt = cr_malloc(r.pixel_bytes)
+  if copy_opt == nil
+    return 0
+  end
+  src: Ptr[U8] = px_opt
+  dst: Ptr[U8] = copy_opt
+  i: Usize = 0
+  while i < r.pixel_bytes
+    dst[i] = src[i]
+    i += 1
+  end
+  out_w.* = r.width
+  out_h.* = r.height
+  out_buf.* = copy_opt
+  1
+end
