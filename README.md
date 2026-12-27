@@ -5,7 +5,7 @@
 <h1 align="center">Osmium Engine</h1>
 
 <p align="center">
-  <strong>Cross-Platform 2D, 3D &amp; Open-World Game Engine Written in H, HV and V </strong>
+  <strong>Cross-Platform 2D, 3D &amp; Open-World Game Engine Written in H, HV </strong>
 </p>
 
 <p align="center">
