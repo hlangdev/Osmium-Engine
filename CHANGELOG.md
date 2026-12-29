@@ -8,6 +8,12 @@ All notable changes to Osmium Engine are recorded in this file.
 - Wired opt-in Corbel backend selection into `Osmium-Engine` (`--backend corbel-sw | corbel-amdgpu` and `--renderer` alias in `osmium_player`) via `native/h_engine/corbel_renderer.hln`, with `hv_gate` frame-budget checks, repeat-wrapped RGBA8 texture sampling, heightfield terrain rendering, near-plane clipping, and float-scaled bitmap HUD text spacing.
 - Added freestanding `native/h_engine/corbel_stub.hln` and `CORBEL_DIR` / `../corbel/src` detection in `tools/osmium_cli/builder.hln` so standalone and Windows builds continue compiling without a sibling `corbel` checkout.
 
+### Fixed
+- Linked `kernel32.lib`, `legacy_stdio_definitions.lib`, and `libcmt.lib` explicitly in MSVC `cl.exe` invocations for `osmium_core.dll` and Windows native executables (`ws2_32.lib` also added for `osmium_installer_stub.exe`) in `tools/osmium_cli/builder.hln`.
+- Fixed `nt_remove_all` in `tests/native_tests.hln` to use platform-specific `struct dirent.d_name` offsets (`24` FreeBSD, `21` macOS, `19` Linux) instead of hardcoded `19`, preventing unbounded recursive traversal on FreeBSD, and guarded against empty path/entry strings.
+- Initialized all worker slot locks and metadata before spawning worker threads in `osm_js_init_platform` (`native/h_engine/job_system.hln`) to avoid a race with peer work-stealing during startup.
+- Added `timeout-minutes: 45` to the `build-freebsd-x86_64` job in `.github/workflows/release.yml`.
+
 ## [0.1.16] - 2026-12-26
 
 ### Added

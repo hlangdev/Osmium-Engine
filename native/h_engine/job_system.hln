@@ -500,6 +500,11 @@ def osm_js_init_platform(js: Ptr[OsmiumJobSystem], wc: U32) -> Void
     js_w32_init_srw(&js.slots[iu].lock)
     js.slots[iu].owner = js
     js.slots[iu].worker_idx = i
+    i += 1
+  end
+  i = 0
+  while i < wc
+    iu = i.to_usize
     th = js_w32_create_thread(nil, 0, bitcast[Ptr[Void]](&osm_js_win_thread_entry), bitcast[Ptr[Void]?](&js.slots[iu]), 0, nil)
     js.slots[iu].thread = th
     if th != nil js.slots[iu].started = 1 end
@@ -518,6 +523,11 @@ def osm_js_init_platform(js: Ptr[OsmiumJobSystem], wc: U32) -> Void
     _ = js_posix_mutex_init(&js.slots[iu].lock[0], nil)
     js.slots[iu].owner = js
     js.slots[iu].worker_idx = i
+    i += 1
+  end
+  i = 0
+  while i < wc
+    iu = i.to_usize
     if js_posix_thread_create(&js.slots[iu].thread, nil, bitcast[Ptr[Void]](&osm_js_posix_thread_entry), bitcast[Ptr[Void]?](&js.slots[iu])) == 0
       js.slots[iu].started = 1
     end

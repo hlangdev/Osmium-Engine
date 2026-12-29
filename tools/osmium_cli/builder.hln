@@ -287,7 +287,9 @@ def link_shared_core(cc: String, objs: Array[String], out_lib: String) -> Result
       oi: Usize = 0
       while oi < objs.len argv.push(objs[oi]); oi += 1 end
       argv.push("/Fe:" + out_lib)
-      argv.push("/link"); argv.push("ws2_32.lib"); argv.push("user32.lib"); argv.push("gdi32.lib"); argv.push("ole32.lib")
+      argv.push("/link")
+      argv.push("ws2_32.lib"); argv.push("user32.lib"); argv.push("gdi32.lib"); argv.push("ole32.lib")
+      argv.push("kernel32.lib"); argv.push("legacy_stdio_definitions.lib"); argv.push("libcmt.lib")
     end
   else
     argv.push("-shared")
@@ -333,8 +335,11 @@ def link_native_exe(cc: String, main_obj: String, h_core_obj: String, core_lib: 
       if win_subsystem
         argv.push("/link"); argv.push("/SUBSYSTEM:WINDOWS"); argv.push("/ENTRY:wWinMainCRTStartup")
         argv.push("cabinet.lib"); argv.push("comctl32.lib"); argv.push("shell32.lib"); argv.push("ole32.lib"); argv.push("advapi32.lib"); argv.push("user32.lib"); argv.push("gdi32.lib")
+        argv.push("ws2_32.lib"); argv.push("kernel32.lib"); argv.push("legacy_stdio_definitions.lib"); argv.push("libcmt.lib")
       else
-        argv.push("/link"); argv.push("ws2_32.lib"); argv.push("user32.lib"); argv.push("gdi32.lib"); argv.push("ole32.lib")
+        argv.push("/link")
+        argv.push("ws2_32.lib"); argv.push("user32.lib"); argv.push("gdi32.lib"); argv.push("ole32.lib")
+        argv.push("kernel32.lib"); argv.push("legacy_stdio_definitions.lib"); argv.push("libcmt.lib")
       end
     end
   else

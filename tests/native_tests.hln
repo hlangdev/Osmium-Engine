@@ -2240,23 +2240,43 @@ def nt_remove_all(path: Ptr[U8]) -> Void
   _ = nt_w32_rmdir_a(path)
 end
 
+@[cfg(freebsd)]
+@[nogc]
+def nt_dirent_name_offset() -> Usize
+  24
+end
+
+@[cfg(macos)]
+@[nogc]
+def nt_dirent_name_offset() -> Usize
+  21
+end
+
+@[cfg(not(any(freebsd, macos)))]
+@[nogc]
+def nt_dirent_name_offset() -> Usize
+  19
+end
+
 @[cfg(not(windows))]
 @[nogc]
 def nt_remove_all(path: Ptr[U8]) -> Void
+  if path[0] == 0 return end
   if !nt_file_exists(path) return end
   if nt_posix_unlink(path) == 0 return end
   dir_opt = nt_posix_opendir(path)
   if dir_opt != nil
     dir: Ptr[Void] = dir_opt
+    name_off = nt_dirent_name_offset()
     while true
       ent_opt = nt_posix_readdir(dir)
       if ent_opt == nil break end
       ent: Ptr[U8] = ent_opt
-      name = &ent[19]
-      if nt_strcmp(name, ".".cstr) != 0 and nt_strcmp(name, "..".cstr) != 0
+      name = &ent[name_off]
+      if name[0] != 0 and nt_strcmp(name, ".".cstr) != 0 and nt_strcmp(name, "..".cstr) != 0
         child = StaticArray[U8, 1024].zero()
         nt_join2(&child[0], 1024, path, name)
-        if nt_posix_unlink(&child[0]) != 0
+        if child[0] != 0 and nt_posix_unlink(&child[0]) != 0
           nt_remove_all(&child[0])
         end
       end
