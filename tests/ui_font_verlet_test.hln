@@ -719,3 +719,49 @@ def test_verlet_cloth_drape_wind_normals_and_safety() -> Void
   t.assert(vc.vc_sin_f32(nan_f) == 0.0.to_f32, "vc_sin_f32 guards NaN")
   t.assert(vc.vc_sin_f32(inf_f) == 0.0.to_f32, "vc_sin_f32 guards Inf")
 end
+
+def test_verlet_limb_rig_hinge_and_slowmo_rescale() -> Void
+  rig = vc.VcLimbRig.zero()
+  t.assert(vc.vc_limb_rig_init(&rig, 2) == 0, "limb rig init ok")
+  rig.gravity = -18.0.to_f32
+  rig.floor_y = 0.0.to_f32
+  rig.has_torso_sphere = 1
+  rig.torso_center = vc.vc_v3(0.0, 1.0, 0.0)
+  rig.torso_radius = 0.24.to_f32
+
+  # Chain 0: right leg (hinge_flex_sign = +1 -> backward knee bend around +X)
+  t.assert(vc.vc_limb_chain_setup(
+    &rig, 0,
+    vc.vc_v3(0.15, 0.90, 0.0),
+    vc.vc_v3(0.15, 0.50, 0.0),
+    vc.vc_v3(0.15, 0.10, 0.0),
+    0.07.to_f32, 0.06.to_f32, -0.25.to_f32, 1.0.to_f32
+  ) == 0, "leg limb chain setup ok")
+
+  roots: StaticArray[vc.VcVec3, 2] = [vc.vc_v3(0.15, 0.90, 0.0), vc.vc_v3(-0.15, 0.90, 0.0)]
+  refs: StaticArray[vc.VcVec3, 2] = [vc.vc_v3(0.0, -1.0, 0.0), vc.vc_v3(0.0, -1.0, 0.0)]
+  haxes: StaticArray[vc.VcVec3, 2] = [vc.vc_v3(1.0, 0.0, 0.0), vc.vc_v3(1.0, 0.0, 0.0)]
+  _ = vc.vc_limb_chain_setup(&rig, 1, vc.vc_v3(-0.15, 0.90, 0.0), vc.vc_v3(-0.15, 0.50, 0.0), vc.vc_v3(-0.15, 0.10, 0.0), 0.07.to_f32, 0.06.to_f32, -0.25.to_f32, 1.0.to_f32)
+
+  # Run 30 slow-mo ticks under downward/forward impulse, then transition to 1.0x normal dt without velocity blowup
+  vc.vc_limb_rig_apply_impulse(&rig, 0, vc.vc_v3(0.0, 0.0, -6.0), (1.0 / 60.0).to_f32 * 0.05.to_f32)
+  ti: I32 = 0
+  while ti < 30
+    _ = vc.vc_limb_rig_step(&rig, (1.0 / 60.0).to_f32 * 0.05.to_f32, &roots[0], &refs[0], &haxes[0], 6)
+    ti += 1
+  end
+  # Sudden transition from 0.05x slow-mo to 1.0x normal dt must rescale prev_pos cleanly
+  _ = vc.vc_limb_rig_step(&rig, (1.0 / 60.0).to_f32, &roots[0], &refs[0], &haxes[0], 6)
+
+  foot = rig.chains[0].pos[2]
+  knee = rig.chains[0].pos[1]
+  t.assert(vc.vc_v3_is_finite(foot) and vc.vc_v3_is_finite(knee), "limb nodes stay finite across slowmo -> realtime switch")
+  t.assert(foot.y >= 0.059.to_f32, "limb foot respects floor surface")
+  # Bone lengths remain preserved within tolerance
+  dx0 = knee.x - roots[0].x; dy0 = knee.y - roots[0].y; dz0 = knee.z - roots[0].z
+  d0 = vc.vc_sqrt_f32(dx0 * dx0 + dy0 * dy0 + dz0 * dz0)
+  dx1 = foot.x - knee.x; dy1 = foot.y - knee.y; dz1 = foot.z - knee.z
+  d1 = vc.vc_sqrt_f32(dx1 * dx1 + dy1 * dy1 + dz1 * dz1)
+  t.assert(abs_f32(d0 - rig.chains[0].len0) < 0.05.to_f32, "thigh bone length preserved")
+  t.assert(abs_f32(d1 - rig.chains[0].len1) < 0.05.to_f32, "shin bone length preserved")
+end

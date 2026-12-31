@@ -1102,3 +1102,287 @@ def vc_cloth_is_finite(c_opt: Ptr[VcCloth]?) -> Bool
   end
   true
 end
+
+# ---------------------------------------------------------------------------
+# Articulated Multi-Limb Verlet Ragdoll Solver (@[nogc])
+# Supports 3-node (root-mid-tip) articulated chains with time-scale rescaling,
+# hinge plane clamping, angular cone limits, floor bounce, and sphere push-out.
+# ---------------------------------------------------------------------------
+
+const vc_max_limb_chains: Usize = 6
+
+struct VcLimbChain
+  pos: StaticArray[VcVec3, 3]
+  prev_pos: StaticArray[VcVec3, 3]
+  len0: F32
+  len1: F32
+  mid_radius: F32
+  tip_radius: F32
+  cone_min_dot: F32
+  hinge_flex_sign: F32
+  active: U8
+  tip_detached: U8
+  pad: U16
+end
+
+struct VcLimbRig
+  chains: StaticArray[VcLimbChain, 6]
+  chain_count: U32
+  gravity: F32
+  air_drag: F32
+  prev_dt: F32
+  floor_y: F32
+  floor_friction: F32
+  floor_restitution: F32
+  has_torso_sphere: U8
+  pad: StaticArray[U8, 3]
+  torso_center: VcVec3
+  torso_radius: F32
+end
+
+@[nogc]
+def vc_limb_rig_init(rig_opt: Ptr[VcLimbRig]?, chain_count: U32) -> I32
+  if rig_opt == nil return vc_err_null end
+  if chain_count == 0 or chain_count.to_usize > vc_max_limb_chains return vc_err_range end
+  rig: Ptr[VcLimbRig] = rig_opt
+  rig.* = VcLimbRig.zero()
+  rig.chain_count = chain_count
+  rig.gravity = -18.0.to_f32
+  rig.air_drag = 0.04.to_f32
+  rig.prev_dt = (1.0 / 60.0).to_f32
+  rig.floor_friction = 0.48.to_f32
+  rig.floor_restitution = 0.22.to_f32
+  vc_ok
+end
+
+@[nogc]
+def vc_limb_chain_setup(
+  rig_opt: Ptr[VcLimbRig]?, idx: U32,
+  p0: VcVec3, p1: VcVec3, p2: VcVec3,
+  mid_radius: F32, tip_radius: F32,
+  cone_min_dot: F32, hinge_flex_sign: F32
+) -> I32
+  if rig_opt == nil return vc_err_null end
+  rig: Ptr[VcLimbRig] = rig_opt
+  if idx >= rig.chain_count return vc_err_range end
+  c = &rig.chains[idx.to_usize]
+  c.* = VcLimbChain.zero()
+  c.pos[0] = vc_san_v3(p0, vc_v3(0.0, 0.0, 0.0))
+  c.pos[1] = vc_san_v3(p1, c.pos[0])
+  c.pos[2] = vc_san_v3(p2, c.pos[1])
+  c.prev_pos[0] = c.pos[0]
+  c.prev_pos[1] = c.pos[1]
+  c.prev_pos[2] = c.pos[2]
+  d0 = vc_v3_len(vc_v3_sub(c.pos[1], c.pos[0]))
+  d1 = vc_v3_len(vc_v3_sub(c.pos[2], c.pos[1]))
+  c.len0 = vc_max_f32(0.04.to_f32, d0)
+  c.len1 = vc_max_f32(0.04.to_f32, d1)
+  c.mid_radius = vc_max_f32(0.02.to_f32, mid_radius)
+  c.tip_radius = vc_max_f32(0.02.to_f32, tip_radius)
+  c.cone_min_dot = vc_clamp_f32(cone_min_dot, -0.95.to_f32, 0.99.to_f32)
+  c.hinge_flex_sign = hinge_flex_sign
+  c.active = 1
+  vc_ok
+end
+
+# Preserves Verlet physical velocity across slow-mo / variable dt transitions
+@[nogc]
+def vc_limb_rig_rescale_dt(rig_opt: Ptr[VcLimbRig]?, old_dt: F32, new_dt: F32) -> Void
+  if rig_opt == nil return end
+  if !(old_dt > 0.0001.to_f32) or !(new_dt > 0.0001.to_f32) return end
+  ratio = vc_clamp_f32(new_dt / old_dt, 0.04.to_f32, 25.0.to_f32)
+  if vc_abs_f32(ratio - 1.0.to_f32) <= 0.02.to_f32 return end
+  rig: Ptr[VcLimbRig] = rig_opt
+  ci: U32 = 0
+  while ci < rig.chain_count
+    c = &rig.chains[ci.to_usize]
+    if c.active != 0
+      k: Usize = 1
+      while k < 3
+        disp = vc_v3_sub(c.pos[k], c.prev_pos[k])
+        c.prev_pos[k] = vc_v3_sub(c.pos[k], vc_v3_scale(disp, ratio))
+        k += 1
+      end
+    end
+    ci += 1
+  end
+  rig.prev_dt = new_dt
+end
+
+@[nogc]
+def vc_limb_rig_apply_impulse(rig_opt: Ptr[VcLimbRig]?, idx: U32, vel_delta: VcVec3, dt_step: F32) -> Void
+  if rig_opt == nil or !(dt_step > 0.0001.to_f32) return end
+  rig: Ptr[VcLimbRig] = rig_opt
+  if idx >= rig.chain_count return end
+  c = &rig.chains[idx.to_usize]
+  if c.active == 0 return end
+  v = vc_v3_clamp_speed(vel_delta)
+  c.prev_pos[1] = vc_v3_sub(c.prev_pos[1], vc_v3_scale(v, dt_step))
+  if c.tip_detached == 0
+    c.prev_pos[2] = vc_v3_sub(c.prev_pos[2], vc_v3_scale(v, dt_step * 1.15.to_f32))
+  end
+end
+
+@[nogc]
+priv def vc_limb_solve_node_env(
+  p: Ptr[VcVec3], prev_p: Ptr[VcVec3], node_r: F32,
+  floor_y: F32, floor_fric: F32, floor_rest: F32,
+  has_torso: U8, torso_c: VcVec3, torso_r: F32
+) -> Void
+  q = p.*
+  pq = prev_p.*
+  if has_torso != 0
+    td = vc_v3_sub(q, torso_c)
+    tlen = vc_v3_len(td)
+    min_r = torso_r + node_r
+    if tlen < min_r and tlen > 0.0001.to_f32
+      n_t = vc_v3_scale(td, 1.0.to_f32 / tlen)
+      q = vc_v3_add(torso_c, vc_v3_scale(n_t, min_r))
+    end
+  end
+  min_y = floor_y + node_r
+  if q.y < min_y
+    vy = q.y - pq.y
+    q.y = min_y
+    keep = 1.0.to_f32 - floor_fric
+    pq.x = q.x - (q.x - pq.x) * keep
+    pq.z = q.z - (q.z - pq.z) * keep
+    if vy < -0.02.to_f32
+      pq.y = min_y + vy * floor_rest
+    else
+      pq.y = min_y
+    end
+  end
+  p.* = q
+  prev_p.* = pq
+end
+
+@[nogc]
+def vc_limb_rig_step(
+  rig_opt: Ptr[VcLimbRig]?,
+  dt_in: F32,
+  root_positions: Ptr[VcVec3]?,
+  ref_dirs: Ptr[VcVec3]?,
+  hinge_axes: Ptr[VcVec3]?,
+  iters: U32
+) -> I32
+  if rig_opt == nil return vc_err_null end
+  if !vc_is_finite(dt_in) or !(dt_in > 0.0.to_f32) return vc_ok end
+  rig: Ptr[VcLimbRig] = rig_opt
+  dt = vc_clamp_f32(dt_in, 0.0002.to_f32, 0.05.to_f32)
+  if rig.prev_dt > 0.0001.to_f32
+    vc_limb_rig_rescale_dt(rig_opt, rig.prev_dt, dt)
+  end
+  rig.prev_dt = dt
+  drag = 1.0.to_f32 - vc_clamp_f32(rig.air_drag * (dt * 60.0.to_f32), 0.0.to_f32, 0.45.to_f32)
+  n_iters = iters
+  if n_iters < 2 n_iters = 2 end
+  if n_iters > 12 n_iters = 12 end
+
+  ci: U32 = 0
+  while ci < rig.chain_count
+    c = &rig.chains[ci.to_usize]
+    if c.active != 0
+      if root_positions != nil
+        c.pos[0] = vc_san_v3(root_positions[ci.to_usize], c.pos[0])
+        c.prev_pos[0] = c.pos[0]
+      end
+      ni: Usize = 1
+      limit_n: Usize = 3
+      if c.tip_detached != 0 limit_n = 2 end
+      while ni < limit_n
+        v = vc_v3_scale(vc_v3_sub(c.pos[ni], c.prev_pos[ni]), drag)
+        v.y = v.y + rig.gravity * dt * dt
+        v_max_step = vc_max_speed * dt
+        vlen = vc_v3_len(v)
+        if vlen > v_max_step and vlen > 0.0001.to_f32
+          v = vc_v3_scale(v, v_max_step / vlen)
+        end
+        c.prev_pos[ni] = c.pos[ni]
+        c.pos[ni] = vc_v3_add(c.pos[ni], v)
+        ni += 1
+      end
+
+      it: U32 = 0
+      while it < n_iters
+        # Enforce root-to-mid distance
+        d0 = vc_v3_sub(c.pos[1], c.pos[0])
+        l0 = vc_v3_len(d0)
+        if l0 > 0.0001.to_f32
+          u0 = vc_v3_scale(d0, 1.0.to_f32 / l0)
+          if ref_dirs != nil and c.cone_min_dot > -0.90.to_f32
+            rd = ref_dirs[ci.to_usize]
+            rdl = vc_v3_len(rd)
+            if rdl > 0.0001.to_f32
+              rn = vc_v3_scale(rd, 1.0.to_f32 / rdl)
+              cdot = vc_v3_dot(u0, rn)
+              if cdot < c.cone_min_dot
+                perp = vc_v3_sub(u0, vc_v3_scale(rn, cdot))
+                plen = vc_v3_len(perp)
+                if plen > 0.0001.to_f32
+                  sin_lim = vc_sqrt_f32(vc_max_f32(0.0.to_f32, 1.0.to_f32 - c.cone_min_dot * c.cone_min_dot))
+                  pdir = vc_v3_scale(perp, 1.0.to_f32 / plen)
+                  u0 = vc_v3_add(vc_v3_scale(rn, c.cone_min_dot), vc_v3_scale(pdir, sin_lim))
+                else
+                  u0 = rn
+                end
+              end
+            end
+          end
+          c.pos[1] = vc_v3_add(c.pos[0], vc_v3_scale(u0, c.len0))
+        end
+
+        if c.tip_detached == 0
+          d1 = vc_v3_sub(c.pos[2], c.pos[1])
+          l1 = vc_v3_len(d1)
+          if l1 > 0.0001.to_f32
+            u1 = vc_v3_scale(d1, 1.0.to_f32 / l1)
+            # Enforce one-way anatomical hinge bending (elbows & knees)
+            if hinge_axes != nil and vc_abs_f32(c.hinge_flex_sign) > 0.1.to_f32
+              u0_cur = vc_v3_sub(c.pos[1], c.pos[0])
+              lu0 = vc_v3_len(u0_cur)
+              if lu0 > 0.0001.to_f32
+                b0 = vc_v3_scale(u0_cur, 1.0.to_f32 / lu0)
+                h_raw = hinge_axes[ci.to_usize]
+                hl = vc_v3_len(h_raw)
+                if hl > 0.0001.to_f32
+                  hx = vc_v3_scale(h_raw, 1.0.to_f32 / hl)
+                  # Project u1 onto sagittal plane perpendicular to hinge axis hx
+                  sag = vc_v3_sub(u1, vc_v3_scale(hx, vc_v3_dot(u1, hx)))
+                  sl = vc_v3_len(sag)
+                  if sl > 0.0001.to_f32
+                    us = vc_v3_scale(sag, 1.0.to_f32 / sl)
+                    u1 = vc_v3_add(vc_v3_scale(us, 0.72.to_f32), vc_v3_scale(u1, 0.28.to_f32))
+                    ul_n = vc_v3_len(u1)
+                    if ul_n > 0.0001.to_f32 u1 = vc_v3_scale(u1, 1.0.to_f32 / ul_n) end
+                    flex_dir = vc_v3_cross(b0, hx)
+                    fcomp = vc_v3_dot(u1, flex_dir) * c.hinge_flex_sign
+                    if fcomp < -0.02.to_f32
+                      u1 = b0
+                    end
+                  end
+                end
+              end
+            end
+            # Split correction between mid & tip for balanced inertia
+            mid_new = vc_v3_sub(c.pos[2], vc_v3_scale(u1, c.len1))
+            c.pos[1] = vc_v3_add(vc_v3_scale(c.pos[1], 0.65.to_f32), vc_v3_scale(mid_new, 0.35.to_f32))
+            d1b = vc_v3_sub(c.pos[2], c.pos[1])
+            l1b = vc_v3_len(d1b)
+            if l1b > 0.0001.to_f32
+              c.pos[2] = vc_v3_add(c.pos[1], vc_v3_scale(d1b, c.len1 / l1b))
+            end
+          end
+        end
+
+        vc_limb_solve_node_env(&c.pos[1], &c.prev_pos[1], c.mid_radius, rig.floor_y, rig.floor_friction, rig.floor_restitution, rig.has_torso_sphere, rig.torso_center, rig.torso_radius)
+        if c.tip_detached == 0
+          vc_limb_solve_node_env(&c.pos[2], &c.prev_pos[2], c.tip_radius, rig.floor_y, rig.floor_friction, rig.floor_restitution, rig.has_torso_sphere, rig.torso_center, rig.torso_radius)
+        end
+        it += 1
+      end
+    end
+    ci += 1
+  end
+  vc_ok
+end

@@ -1288,3 +1288,78 @@ def test_decal_and_ragdoll_nan_dt_guards() -> Void
   t.assert_eq_u64(osmium_h_rag_sys_step_active_control(rsys, phys, nan_f, nil, nil, 0).to_u64, 0, "ragdoll rejects NaN dt")
   t.assert_eq_u64(osmium_h_rag_sys_step_active_control(rsys, phys, inf_f, nil, nil, 0).to_u64, 0, "ragdoll rejects Inf dt")
 end
+
+def test_ragdoll_solver_joint_limits_and_settling() -> Void
+  phys = osmium_h_phys3d_create()
+  rsys = osmium_h_rag_sys_create()
+  t.assert(phys != nil and rsys != nil, "phys & ragdoll created")
+  defer osmium_h_rag_sys_destroy(rsys)
+  defer osmium_h_phys3d_destroy(phys)
+
+  floor_tx = OsmiumTransform3D {
+    world_position: OsmiumVec3d { x: 0.0, y: -0.5, z: 0.0 },
+    rotation: OsmiumQuat { x: 0.0.to_f32, y: 0.0.to_f32, z: 0.0.to_f32, w: 1.0.to_f32 },
+    scale: OsmiumVec3 { x: 1.0.to_f32, y: 1.0.to_f32, z: 1.0.to_f32 },
+    pad0: 0.0.to_f32
+  }
+  floor_rb = OsmP3dRigidBody3D {
+    shape: 0, motion_type: 0, is_trigger: 0, use_ccd: 0,
+    lock_rot_x: 0, lock_rot_y: 0, lock_rot_z: 0, surface_type: 0,
+    half_extents: OsmiumVec3 { x: 20.0.to_f32, y: 0.5.to_f32, z: 20.0.to_f32 },
+    radius: 0.0.to_f32, height: 0.0.to_f32, mass: 0.0.to_f32,
+    friction: 0.85.to_f32, restitution: 0.05.to_f32,
+    linear_damping: 0.05.to_f32, angular_damping: 0.05.to_f32,
+    layer_mask: 0xFFFFFFFF
+  }
+  t.assert_eq_i64(osmium_h_phys3d_create_or_update_rigidbody(phys, 1, &floor_tx, &floor_rb, nil, 0, nil, 0).to_i64, 1, "floor created")
+
+  rtx = OsmiumTransform3D {
+    world_position: OsmiumVec3d { x: 0.0, y: 2.2, z: 0.0 },
+    rotation: OsmiumQuat { x: 0.0.to_f32, y: 0.0.to_f32, z: 0.0.to_f32, w: 1.0.to_f32 },
+    scale: OsmiumVec3 { x: 1.0.to_f32, y: 1.0.to_f32, z: 1.0.to_f32 },
+    pad0: 0.0.to_f32
+  }
+  rdesc = OsmRagDesc3D {
+    total_mass: 78.0.to_f32,
+    motor_stiffness: 180.0.to_f32,
+    motor_damping: 22.0.to_f32,
+    max_torque: 260.0.to_f32,
+    stumble_impulse_threshold: 120.0.to_f32,
+    get_up_delay_sec: 1.5.to_f32
+  }
+  t.assert_eq_i64(osmium_h_rag_sys_create_or_update(rsys, phys, 50, &rtx, &rdesc).to_i64, 1, "13-part ragdoll created")
+  osmium_h_rag_sys_set_mode(rsys, phys, 50, 2) # FULL_RAGDOLL
+
+  # Apply sharp impulse to chest & drop onto floor
+  hip_imp = OsmiumVec3 { x: 90.0.to_f32, y: 20.0.to_f32, z: -120.0.to_f32 }
+  hip_pt = OsmiumVec3d { x: 0.0, y: 2.5, z: 0.0 }
+  osmium_h_rag_sys_apply_impulse(rsys, phys, 50, &hip_imp, &hip_pt)
+
+  ents = StaticArray[U64, 4].zero()
+  txs = StaticArray[OsmiumTransform3D, 4].zero()
+  s: U32 = 0
+  while s < 120
+    osmium_h_phys3d_step(phys, (1.0 / 60.0).to_f32, nil, nil)
+    _ = osmium_h_rag_sys_step_active_control(rsys, phys, (1.0 / 60.0).to_f32, &ents[0], &txs[0], 4)
+    s += 1
+  end
+
+  rstate = OsmRagState3D.zero()
+  t.assert_eq_i64(osmium_h_rag_sys_get_state(rsys, 50, &rstate).to_i64, 1, "ragdoll state readable")
+  t.assert(rstate.center_of_mass.y > -0.15 and rstate.center_of_mass.y < 1.2, "dropped ragdoll stays supported above floor")
+
+  parts = StaticArray[OsmRagPartRender3D, 13].zero()
+  got_p = osmium_h_rag_sys_get_part_transforms(rsys, phys, 50, &parts[0])
+  t.assert_eq_u64(got_p.to_u64, 13, "all 13 ragdoll parts returned")
+  # Verify Pelvis(0) - Chest(1) and Left Hip(7) - Knee(8) distances stay within tight anatomical joint limits
+  dx_pc = parts[1].transform.world_position.x - parts[0].transform.world_position.x
+  dy_pc = parts[1].transform.world_position.y - parts[0].transform.world_position.y
+  dz_pc = parts[1].transform.world_position.z - parts[0].transform.world_position.z
+  d_pc = dx_pc * dx_pc + dy_pc * dy_pc + dz_pc * dz_pc
+  t.assert(d_pc < 0.45, "pelvis-chest joint distance stays bounded without explosion")
+  dx_hk = parts[8].transform.world_position.x - parts[7].transform.world_position.x
+  dy_hk = parts[8].transform.world_position.y - parts[7].transform.world_position.y
+  dz_hk = parts[8].transform.world_position.z - parts[7].transform.world_position.z
+  d_hk = dx_hk * dx_hk + dy_hk * dy_hk + dz_hk * dz_hk
+  t.assert(d_hk < 0.40, "thigh-shin knee joint distance stays intact")
+end

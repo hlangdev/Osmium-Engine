@@ -25,6 +25,11 @@ extern "C" def osm_rag_p3d_add_sub_torque(w: Ptr[Void]?, bid: U32, t: Ptr[Osmium
 extern "C" def osm_rag_p3d_add_sub_imp(w: Ptr[Void]?, bid: U32, imp: Ptr[OsmiumVec3]?) -> Void = "osmium_h_phys3d_add_subbody_impulse"
 extern "C" def osm_rag_p3d_add_sub_ang_imp(w: Ptr[Void]?, bid: U32, imp: Ptr[OsmiumVec3]?) -> Void = "osmium_h_phys3d_add_subbody_ang_impulse"
 extern "C" def osm_rag_p3d_create_sub_con(w: Ptr[Void]?, ba: U32, bb: U32, pivot: Ptr[OsmiumVec3d]?) -> U32 = "osmium_h_phys3d_create_subbody_constraint"
+extern "C" def osm_rag_p3d_set_con_limits(
+  w: Ptr[Void]?, cid: U32,
+  swing_axis_a: Ptr[OsmiumVec3]?, bone_axis_b: Ptr[OsmiumVec3]?, hinge_axis_a: Ptr[OsmiumVec3]?,
+  cone_half_rad: F32, twist_half_rad: F32, hinge_min_rad: F32, hinge_max_rad: F32, limit_flags: U8
+) -> I32 = "osmium_h_phys3d_set_constraint_limits"
 extern "C" def osm_rag_p3d_remove_con(w: Ptr[Void]?, cid: U32) -> Void = "osmium_h_phys3d_remove_constraint"
 extern "C" def osm_rag_p3d_recent_imp(w: Ptr[Void]?, entity: U64, out_imp: Ptr[F32]?, out_dir: Ptr[OsmiumVec3]?) -> Void = "osmium_h_phys3d_get_recent_impulse"
 
@@ -623,6 +628,23 @@ def osmium_h_rag_sys_create_or_update(
       }
       cid = osm_rag_p3d_create_sub_con(phys, rec.part_body_ids[sp.parent.to_usize], rec.part_body_ids[pi.to_usize], &piv)
       rec.joint_con_ids[pi.to_usize] = cid
+      if cid != 0
+        lim = osm_rag_joint_limit_for_part(pi)
+        bone_ax = OsmiumVec3 { x: 0.0.to_f32, y: -1.0.to_f32, z: 0.0.to_f32 }
+        if pi <= 2
+          bone_ax = OsmiumVec3 { x: 0.0.to_f32, y: 1.0.to_f32, z: 0.0.to_f32 }
+        end
+        if lim.joint_kind == 1 and pi != 9 and pi != 12
+          hax = osm_vec3_normalize(osm_vec3_cross(bone_ax, lim.swing_axis), OsmiumVec3 { x: 1.0.to_f32, y: 0.0.to_f32, z: 0.0.to_f32 })
+          lflags: U8 = 6 # hinge + twist solver limits
+          _ = osm_rag_p3d_set_con_limits(phys, cid, &bone_ax, &bone_ax, &hax, lim.cone_half_rad, lim.twist_limit_rad, -0.05.to_f32, lim.hinge_max_rad, lflags)
+        elsif lim.joint_kind != 2
+          sw_ax = osm_vec3_normalize(lim.swing_axis, bone_ax)
+          hax_d = OsmiumVec3 { x: 1.0.to_f32, y: 0.0.to_f32, z: 0.0.to_f32 }
+          lflags2: U8 = 3 # cone + twist solver limits
+          _ = osm_rag_p3d_set_con_limits(phys, cid, &sw_ax, &bone_ax, &hax_d, lim.cone_half_rad, lim.twist_limit_rad, 0.0.to_f32, 0.0.to_f32, lflags2)
+        end
+      end
     end
     pi += 1
   end
@@ -1056,7 +1078,7 @@ def osm_rag_enforce_joint_limits(rec: Ptr[OsmRagRecord], phys: Ptr[Void]?) -> Vo
             if clen > 0.0005.to_f32
               cdir = OsmiumVec3 { x: corr.x / clen, y: corr.y / clen, z: corr.z / clen }
               w_sw = osm_vec3_dot(w_rel, cdir)
-              tq_mag = ((cos_lim - d) * 210.0.to_f32 * osm_f32_max(1.0.to_f32, clen) - w_sw * 14.0.to_f32) * inertia_scale
+              tq_mag = ((cos_lim - d) * 85.0.to_f32 * osm_f32_max(1.0.to_f32, clen) - w_sw * 7.0.to_f32) * inertia_scale
               if tq_mag > 0.0.to_f32
                 tq = OsmiumVec3 { x: cdir.x * tq_mag, y: cdir.y * tq_mag, z: cdir.z * tq_mag }
                 osm_rag_apply_joint_torque_pair(phys, p_bid, bid, tq, max_lim_tq, 0.70.to_f32)
@@ -1064,13 +1086,13 @@ def osm_rag_enforce_joint_limits(rec: Ptr[OsmRagRecord], phys: Ptr[Void]?) -> Vo
             end
           end
         end
-      elsif lim.joint_kind == 1 # True hinge limbs (elbows & knees): sagittal plane + 1-way bend clamp
+      elsif lim.joint_kind == 1 # True hinge limbs (elbows & knees): sagittal plane + 1-way soft tone (hard stop enforced in solver)
         c_loc_down = osm_quat_rotate_vec3(inv_p_rot, c_bone)
         flex_world = osm_quat_rotate_vec3(p_rot, lim.swing_axis)
 
         # Clamp sideways valgus/varus hinge splay in parent YZ plane
-        if osm_fabsf(c_loc_down.x) > 0.12.to_f32
-          lat_err = osm_fabsf(c_loc_down.x) - 0.12.to_f32
+        if osm_fabsf(c_loc_down.x) > 0.14.to_f32
+          lat_err = osm_fabsf(c_loc_down.x) - 0.14.to_f32
           target_sag = osm_vec3_normalize(
             osm_quat_rotate_vec3(p_rot, OsmiumVec3 { x: 0.0.to_f32, y: c_loc_down.y, z: c_loc_down.z }),
             p_bone
@@ -1080,29 +1102,29 @@ def osm_rag_enforce_joint_limits(rec: Ptr[OsmRagRecord], phys: Ptr[Void]?) -> Vo
           if llen > 0.0005.to_f32
             ldir = OsmiumVec3 { x: lcorr.x / llen, y: lcorr.y / llen, z: lcorr.z / llen }
             w_lat = osm_vec3_dot(w_rel, ldir)
-            ltq = (lat_err * 240.0.to_f32 - w_lat * 16.0.to_f32) * inertia_scale
+            ltq = (lat_err * 95.0.to_f32 - w_lat * 8.0.to_f32) * inertia_scale
             if ltq > 0.0.to_f32
               osm_rag_apply_joint_torque_pair(phys, p_bid, bid, OsmiumVec3 { x: ldir.x * ltq, y: ldir.y * ltq, z: ldir.z * ltq }, max_lim_tq, 0.70.to_f32)
             end
           end
         end
 
-        # Prevent hyperextension past straight (bend_sign < -0.02 against anatomical flexion direction)
+        # Soft tone guard against hyperextension past straight
         bend_sign = osm_vec3_dot(c_bone, flex_world)
-        if bend_sign < -0.02.to_f32
+        if bend_sign < -0.04.to_f32
           corr = osm_vec3_cross(c_bone, flex_world)
           clen = osm_rag_v3_len(corr)
           if clen > 0.0005.to_f32
             hdir = OsmiumVec3 { x: corr.x / clen, y: corr.y / clen, z: corr.z / clen }
             w_h = osm_vec3_dot(w_rel, hdir)
-            htq = (osm_f32_min(1.6.to_f32, -bend_sign) * 260.0.to_f32 - w_h * 16.0.to_f32) * inertia_scale
+            htq = (osm_f32_min(1.6.to_f32, -bend_sign) * 110.0.to_f32 - w_h * 8.0.to_f32) * inertia_scale
             if htq > 0.0.to_f32
               osm_rag_apply_joint_torque_pair(phys, p_bid, bid, OsmiumVec3 { x: hdir.x * htq, y: hdir.y * htq, z: hdir.z * htq }, max_lim_tq, 0.70.to_f32)
             end
           end
         end
 
-        # Max flexion clamp
+        # Soft flexion cushion
         cos_max = osm_cosf(lim.hinge_max_rad)
         pd_dot = osm_vec3_dot(p_bone, c_bone)
         if pd_dot < cos_max
@@ -1111,7 +1133,7 @@ def osm_rag_enforce_joint_limits(rec: Ptr[OsmRagRecord], phys: Ptr[Void]?) -> Vo
           if flen > 0.0005.to_f32
             fdir = OsmiumVec3 { x: fcorr.x / flen, y: fcorr.y / flen, z: fcorr.z / flen }
             w_fl = osm_vec3_dot(w_rel, fdir)
-            ftq = ((cos_max - pd_dot) * 220.0.to_f32 - w_fl * 14.0.to_f32) * inertia_scale
+            ftq = ((cos_max - pd_dot) * 90.0.to_f32 - w_fl * 7.0.to_f32) * inertia_scale
             if ftq > 0.0.to_f32
               osm_rag_apply_joint_torque_pair(phys, p_bid, bid, OsmiumVec3 { x: fdir.x * ftq, y: fdir.y * ftq, z: fdir.z * ftq }, max_lim_tq, 0.70.to_f32)
             end

@@ -7,6 +7,14 @@ All notable changes to Osmium Engine are recorded in this file.
 ### Added
 - Wired opt-in Corbel backend selection into `Osmium-Engine` (`--backend corbel-sw | corbel-amdgpu` and `--renderer` alias in `osmium_player`) via `native/h_engine/corbel_renderer.hln`, with `hv_gate` frame-budget checks, repeat-wrapped RGBA8 texture sampling, heightfield terrain rendering, near-plane clipping, and float-scaled bitmap HUD text spacing.
 - Added freestanding `native/h_engine/corbel_stub.hln` and `CORBEL_DIR` / `../corbel/src` detection in `tools/osmium_cli/builder.hln` so standalone and Windows builds continue compiling without a sibling `corbel` checkout.
+- Added `osmium_h_phys3d_set_constraint_limits` export in `native/h_engine/physics_3d.hln` to register cone, twist, and signed hinge angular limits directly on solver constraints.
+- Added `pccd_q_conj`, `pccd_closest_pts_seg`, `pccd_sweep_sphere_obb`, `pccd_sweep_capsule_capsule`, and `pccd_step_time_scaled_body` to `native/h_engine/physics_ccd.hln`.
+- Added `@[nogc]` articulated limb solver `VcLimbRig` / `VcLimbChain` (`vc_limb_rig_init`, `vc_limb_chain_setup`, `vc_limb_rig_rescale_dt`, `vc_limb_rig_apply_impulse`, `vc_limb_solve_node_env`, `vc_limb_rig_step`) to `native/h_engine/verlet_constraints.hln`.
+- Added regression coverage for mesh BVH manifolds, constraint inertia and angular limits, oblique rotational swept CCD, ragdoll joint settling, OBB/capsule sweeps, and slow-mo Verlet limb rescaling in `tests/physics_3d_test.hln`, `tests/h_engine_test.hln`, `tests/physics_ext_test.hln`, and `tests/ui_font_verlet_test.hln`.
+
+### Changed
+- Upgraded `native/h_engine/physics_3d.hln` with multi-point BVH mesh narrowphase manifolds (`osm_p3d_col_body_mesh_tri`, `osm_p3d_mesh_emit_manifold`) for boxes, convex hulls, capsules, and spheres, closed-form symmetric 3x3 effective mass constraint velocity/positional solvers (`osm_p3d_build_point_k`, `osm_p3d_build_rot_k`), rotational surface velocity and spin transfer in `osm_p3d_swept_ccd_step`, and adaptive `2..4` substeps with principal-axis gyroscopic torque in `osmium_h_phys3d_step`.
+- Updated `native/h_engine/ragdoll_3d.hln` to register anatomical cone, hinge, and twist limits via `osmium_h_phys3d_set_constraint_limits` across all 12 ragdoll joints while lowering external 60 Hz penalty spring gains in `osm_rag_enforce_joint_limits`.
 
 ### Fixed
 - Linked `kernel32.lib`, `legacy_stdio_definitions.lib`, and `libcmt.lib` explicitly in MSVC `cl.exe` invocations for `osmium_core.dll` and Windows native executables (`ws2_32.lib` also added for `osmium_installer_stub.exe`) in `tools/osmium_cli/builder.hln`.

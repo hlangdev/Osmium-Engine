@@ -1103,3 +1103,178 @@ def pccd_xpbd_solve_distance(
   pos_b.* = pccd_v3_add(pos_b.*, pccd_v3_scale(n, inv_mass_b * dlambda))
   c_val
 end
+
+# ---------------------------------------------------------------------------
+# Swept Sphere vs Oriented Bounding Box & Swept Capsule vs Capsule Queries
+# ---------------------------------------------------------------------------
+
+@[nogc]
+def pccd_q_conj(q: OsmiumQuat) -> OsmiumQuat
+  OsmiumQuat { x: -q.x, y: -q.y, z: -q.z, w: q.w }
+end
+
+@[nogc]
+def pccd_closest_pts_seg(
+  p1: OsmiumVec3, q1: OsmiumVec3,
+  p2: OsmiumVec3, q2: OsmiumVec3,
+  out_s: Ptr[F32], out_t: Ptr[F32],
+  out_c1: Ptr[OsmiumVec3], out_c2: Ptr[OsmiumVec3]
+) -> Void
+  d1 = pccd_v3_sub(q1, p1)
+  d2 = pccd_v3_sub(q2, p2)
+  r = pccd_v3_sub(p1, p2)
+  a = osm_vec3_dot(d1, d1)
+  e = osm_vec3_dot(d2, d2)
+  f = osm_vec3_dot(d2, r)
+  s: F32 = 0.0.to_f32
+  t: F32 = 0.0.to_f32
+  eps = pccd_eps()
+  if a <= eps and e <= eps
+    out_s.* = 0.0.to_f32; out_t.* = 0.0.to_f32
+    out_c1.* = p1; out_c2.* = p2
+    return
+  end
+  if a <= eps
+    t = osm_f32_clamp(f / e, 0.0.to_f32, 1.0.to_f32)
+  else
+    c = osm_vec3_dot(d1, r)
+    if e <= eps
+      s = osm_f32_clamp(-c / a, 0.0.to_f32, 1.0.to_f32)
+    else
+      b = osm_vec3_dot(d1, d2)
+      denom = a * e - b * b
+      if osm_fabsf(denom) > eps
+        s = osm_f32_clamp((b * f - c * e) / denom, 0.0.to_f32, 1.0.to_f32)
+      else
+        s = 0.0.to_f32
+      end
+      t = (b * s + f) / e
+      if t < 0.0.to_f32
+        t = 0.0.to_f32
+        s = osm_f32_clamp(-c / a, 0.0.to_f32, 1.0.to_f32)
+      elsif t > 1.0.to_f32
+        t = 1.0.to_f32
+        s = osm_f32_clamp((b - c) / a, 0.0.to_f32, 1.0.to_f32)
+      end
+    end
+  end
+  out_s.* = s; out_t.* = t
+  out_c1.* = pccd_v3_add(p1, pccd_v3_scale(d1, s))
+  out_c2.* = pccd_v3_add(p2, pccd_v3_scale(d2, t))
+end
+
+# Exact continuous sweep of a sphere against an oriented bounding box.
+@[nogc]
+def pccd_sweep_sphere_obb(
+  start: OsmiumVec3,
+  disp: OsmiumVec3,
+  radius: F32,
+  box_center: OsmiumVec3,
+  box_rot: OsmiumQuat,
+  box_half_ext: OsmiumVec3
+) -> PccdHit
+  if !pccd_is_finite_f32(radius) or radius < 0.0.to_f32 return pccd_hit_miss() end
+  nq = osm_quat_normalize(box_rot)
+  inv_q = pccd_q_conj(nq)
+  loc_start = osm_quat_rotate_vec3(inv_q, pccd_v3_sub(start, box_center))
+  loc_disp = osm_quat_rotate_vec3(inv_q, disp)
+  loc_he = pccd_v3(
+    osm_f32_max(0.0001.to_f32, osm_fabsf(box_half_ext.x)),
+    osm_f32_max(0.0001.to_f32, osm_fabsf(box_half_ext.y)),
+    osm_f32_max(0.0001.to_f32, osm_fabsf(box_half_ext.z))
+  )
+  h = pccd_sweep_sphere_aabb(loc_start, loc_disp, radius, pccd_v3_neg(loc_he), loc_he)
+  if !h.hit return h end
+  PccdHit {
+    hit: true,
+    embedded: h.embedded,
+    toi: h.toi,
+    penetration: h.penetration,
+    point: pccd_v3_add(box_center, osm_quat_rotate_vec3(nq, h.point)),
+    normal: osm_vec3_normalize(osm_quat_rotate_vec3(nq, h.normal), pccd_v3(0.0.to_f32, 1.0.to_f32, 0.0.to_f32))
+  }
+end
+
+# Swept sphere / segment test against an arbitrary capsule [b0, b1] with combined radius (ra + rb).
+@[nogc]
+def pccd_sweep_capsule_capsule(
+  a0: OsmiumVec3,
+  a1: OsmiumVec3,
+  ra: F32,
+  b0: OsmiumVec3,
+  b1: OsmiumVec3,
+  rb: F32,
+  out_point: Ptr[OsmiumVec3],
+  out_normal: Ptr[OsmiumVec3],
+  out_t: Ptr[F32]
+) -> Bool
+  rsum = osm_f32_max(0.0.to_f32, ra) + osm_f32_max(0.0.to_f32, rb)
+  s: F32 = 0.0.to_f32
+  t: F32 = 0.0.to_f32
+  ca = OsmiumVec3.zero()
+  cb = OsmiumVec3.zero()
+  pccd_closest_pts_seg(a0, a1, b0, b1, &s, &t, &ca, &cb)
+  diff = pccd_v3_sub(ca, cb)
+  d2 = pccd_v3_len2(diff)
+  if d2 > rsum * rsum return false end
+  dist = osm_sqrtf(d2)
+  n = pccd_v3(0.0.to_f32, 1.0.to_f32, 0.0.to_f32)
+  if dist > pccd_eps()
+    n = pccd_v3_scale(diff, 1.0.to_f32 / dist)
+  else
+    da = pccd_v3_sub(a1, a0)
+    la = pccd_v3_len(da)
+    if la > pccd_eps() n = pccd_v3_scale(da, -1.0.to_f32 / la) end
+  end
+  out_normal.* = n
+  out_point.* = pccd_v3_add(cb, pccd_v3_scale(n, rb))
+  out_t.* = osm_f32_clamp(s, 0.0.to_f32, 1.0.to_f32)
+  true
+end
+
+# Time-dilated rigid projectile/debris integration invariant under slow-mo transitions.
+@[nogc]
+def pccd_step_time_scaled_body(
+  pos: Ptr[OsmiumVec3d],
+  vel: Ptr[OsmiumVec3],
+  rot: Ptr[OsmiumQuat],
+  ang_vel: OsmiumVec3,
+  gravity_y: F32,
+  lin_drag: F32,
+  dt: F32,
+  max_speed: F32
+) -> Void
+  if !(dt > 0.0.to_f32) or !pccd_is_finite_f32(dt) return end
+  v = vel.*
+  if !pccd_is_finite_f32(v.x) or !pccd_is_finite_f32(v.y) or !pccd_is_finite_f32(v.z)
+    vel.* = OsmiumVec3.zero()
+    return
+  end
+  v.y = v.y - gravity_y * dt
+  if lin_drag > 0.0.to_f32
+    damp = 1.0.to_f32 / (1.0.to_f32 + lin_drag * dt)
+    v.x = v.x * damp
+    v.z = v.z * damp
+  end
+  lim = osm_f32_max(1.0.to_f32, max_speed)
+  spd = pccd_v3_len(v)
+  if spd > lim
+    v = pccd_v3_scale(v, lim / spd)
+  end
+  vel.* = v
+  p = pos.*
+  pos.* = OsmiumVec3d {
+    x: p.x + (v.x * dt).to_f64,
+    y: p.y + (v.y * dt).to_f64,
+    z: p.z + (v.z * dt).to_f64
+  }
+  wlen = pccd_v3_len(ang_vel)
+  if pccd_is_finite_f32(wlen) and wlen > 0.0001.to_f32
+    ang = osm_f32_clamp(wlen * dt, 0.0.to_f32, 1.570796.to_f32)
+    ha = ang * 0.5.to_f32
+    ax = pccd_v3_scale(ang_vel, 1.0.to_f32 / wlen)
+    sa = osm_sinf(ha)
+    dq = OsmiumQuat { x: ax.x * sa, y: ax.y * sa, z: ax.z * sa, w: osm_cosf(ha) }
+    rot.* = osm_quat_normalize(osm_quat_mul(dq, osm_quat_normalize(rot.*)))
+  end
+end

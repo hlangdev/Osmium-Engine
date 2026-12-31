@@ -651,3 +651,59 @@ def test_cc3d_coyote_time_and_jump_buffer() -> Void
   end
   t.assert(jumped_buf, "buffered jump triggers automatically upon landing")
 end
+
+def test_ccd_swept_sphere_obb_and_capsule_capsule() -> Void
+  # 1. Swept sphere vs 45-degree Y-rotated OBB crate
+  q45 = m3.OsmiumQuat { x: 0.0.to_f32, y: 0.3826834.to_f32, z: 0.0.to_f32, w: 0.9238795.to_f32 }
+  h_obb = pccd.pccd_sweep_sphere_obb(
+    pt(0.0.to_f32, 0.5.to_f32, -4.0.to_f32),
+    pt(0.0.to_f32, 0.0.to_f32, 8.0.to_f32),
+    0.20.to_f32,
+    pt(0.0.to_f32, 0.5.to_f32, 0.0.to_f32),
+    q45,
+    pt(0.8.to_f32, 0.6.to_f32, 0.4.to_f32)
+  )
+  t.assert(h_obb.hit, "swept sphere hits rotated OBB")
+  t.assert(h_obb.toi > 0.25.to_f32 and h_obb.toi < 0.45.to_f32, "OBB TOI matches rotated face distance")
+  t.assert(h_obb.normal.z < -0.5.to_f32, "OBB outward normal points against incoming sweep")
+
+  # 2. Swept capsule vs upright humanoid capsule
+  cpt = pt(0.0.to_f32, 0.0.to_f32, 0.0.to_f32)
+  cnrm = pt(0.0.to_f32, 0.0.to_f32, 0.0.to_f32)
+  ctoi: F32 = 1.0.to_f32
+  hit_cap = pccd.pccd_sweep_capsule_capsule(
+    pt(-2.0.to_f32, 1.55.to_f32, 0.0.to_f32),
+    pt( 2.0.to_f32, 1.55.to_f32, 0.0.to_f32),
+    0.15.to_f32,
+    pt(0.0.to_f32, 0.35.to_f32, 0.0.to_f32),
+    pt(0.0.to_f32, 1.65.to_f32, 0.0.to_f32),
+    0.35.to_f32,
+    &cpt, &cnrm, &ctoi
+  )
+  t.assert(hit_cap, "swept horizontal weapon/projectile segment hits upright capsule")
+  t.assert(approx(ctoi, 0.5.to_f32, 0.05.to_f32) and cpt.y > 1.35.to_f32, "capsule-capsule hit locates head-chest height and t~0.5")
+
+  # Clean miss past lateral radius
+  miss_cap = pccd.pccd_sweep_capsule_capsule(
+    pt(-2.0.to_f32, 1.0.to_f32, 0.85.to_f32),
+    pt( 2.0.to_f32, 1.0.to_f32, 0.85.to_f32),
+    0.15.to_f32,
+    pt(0.0.to_f32, 0.35.to_f32, 0.0.to_f32),
+    pt(0.0.to_f32, 1.65.to_f32, 0.0.to_f32),
+    0.35.to_f32,
+    &cpt, &cnrm, &ctoi
+  )
+  t.assert(not miss_cap, "swept capsule cleanly misses outside combined radius")
+
+  # 3. Time-scaled projectile integrator across slow-mo dt
+  ppos = m3.OsmiumVec3d { x: 0.0, y: 2.0, z: 0.0 }
+  pvel = pt(10.0.to_f32, 4.0.to_f32, 0.0.to_f32)
+  prot = m3.OsmiumQuat { x: 0.0.to_f32, y: 0.0.to_f32, z: 0.0.to_f32, w: 1.0.to_f32 }
+  pang = pt(0.0.to_f32, 6.0.to_f32, 0.0.to_f32)
+  si: I32 = 0
+  while si < 20
+    pccd.pccd_step_time_scaled_body(&ppos, &pvel, &prot, pang, 9.81.to_f32, 0.0.to_f32, 0.005.to_f32, 50.0.to_f32)
+    si += 1
+  end
+  t.assert(approx64(ppos.x, 1.0, 0.01) and ppos.y > 2.25, "time-scaled body integrates ballistic arc smoothly in slow-mo dt")
+end

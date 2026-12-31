@@ -986,3 +986,235 @@ def test_jolt_selectable_backend_parity() -> Void
 
   osmium_h_phys3d_destroy(wj)
 end
+
+def test_mesh_bvh_box_capsule_and_hull_resting() -> Void
+  w = osmium_h_phys3d_create()
+  t.assert(w != nil, "phys3d_create succeeds")
+
+  verts = StaticArray[OsmiumVertex3D, 49].zero()
+  indices = StaticArray[U32, 216].zero()
+  gz: U32 = 0
+  while gz < 7
+    gx: U32 = 0
+    while gx < 7
+      idx = (gz * 7 + gx).to_usize
+      verts[idx].pos = OsmiumVec3 {
+        x: (-6.0.to_f32 + gx.to_f32 * 2.0.to_f32),
+        y: 0.0.to_f32,
+        z: (-6.0.to_f32 + gz.to_f32 * 2.0.to_f32)
+      }
+      gx += 1
+    end
+    gz += 1
+  end
+  ii: Usize = 0
+  gz = 0
+  while gz < 6
+    gx: U32 = 0
+    while gx < 6
+      v00 = gz * 7 + gx
+      v10 = v00 + 1
+      v01 = v00 + 7
+      v11 = v01 + 1
+      indices[ii] = v00; indices[ii + 1] = v01; indices[ii + 2] = v10
+      indices[ii + 3] = v10; indices[ii + 4] = v01; indices[ii + 5] = v11
+      ii += 6
+      gx += 1
+    end
+    gz += 1
+  end
+
+  mesh_tx = p3d_make_tx(0.0, 0.0, 0.0)
+  mesh_rb = p3d_make_box_rb(6.0.to_f32, 0.5.to_f32, 6.0.to_f32, p3d_t_motion_static, 0.0.to_f32)
+  mesh_rb.shape = p3d_t_shape_mesh
+  t.assert_eq_i64(osmium_h_phys3d_create_or_update_rigidbody(w, 1, &mesh_tx, &mesh_rb, &verts[0], 49, &indices[0], 216).to_i64, 1, "quad floor mesh created")
+
+  # Flat wide table-like box (1.6 x 0.4 x 1.2) must rest on its full bottom footprint at y ~= 0.20, not roll on a min_he sphere
+  tbl_tx = p3d_make_tx(0.0, 1.2, 0.0)
+  tbl_rb = p3d_make_box_rb(0.8.to_f32, 0.2.to_f32, 0.6.to_f32, p3d_t_motion_dynamic, 14.0.to_f32)
+  _ = osmium_h_phys3d_create_or_update_rigidbody(w, 2, &tbl_tx, &tbl_rb, nil, 0, nil, 0)
+
+  # Lying horizontal capsule (total height=1.4, radius=0.22) must stay horizontally balanced on mesh
+  cap_tx = p3d_make_tx(-3.0, 1.0, 0.0)
+  cap_tx.rotation = OsmiumQuat { x: 0.0.to_f32, y: 0.0.to_f32, z: 0.70710678.to_f32, w: 0.70710678.to_f32 }
+  cap_rb = p3d_make_capsule_rb(0.22.to_f32, 1.4.to_f32, p3d_t_motion_dynamic, 6.0.to_f32)
+  _ = osmium_h_phys3d_create_or_update_rigidbody(w, 3, &cap_tx, &cap_rb, nil, 0, nil, 0)
+
+  # Convex hull octahedron supported cleanly by mesh triangles
+  hverts = StaticArray[OsmiumVertex3D, 6].zero()
+  hverts[0].pos = OsmiumVec3 { x:  0.6.to_f32, y:  0.0.to_f32, z:  0.0.to_f32 }
+  hverts[1].pos = OsmiumVec3 { x: -0.6.to_f32, y:  0.0.to_f32, z:  0.0.to_f32 }
+  hverts[2].pos = OsmiumVec3 { x:  0.0.to_f32, y:  0.6.to_f32, z:  0.0.to_f32 }
+  hverts[3].pos = OsmiumVec3 { x:  0.0.to_f32, y: -0.6.to_f32, z:  0.0.to_f32 }
+  hverts[4].pos = OsmiumVec3 { x:  0.0.to_f32, y:  0.0.to_f32, z:  0.6.to_f32 }
+  hverts[5].pos = OsmiumVec3 { x:  0.0.to_f32, y:  0.0.to_f32, z: -0.6.to_f32 }
+  hull_tx = p3d_make_tx(3.0, 1.4, 0.0)
+  hull_rb = p3d_make_box_rb(0.6.to_f32, 0.6.to_f32, 0.6.to_f32, p3d_t_motion_dynamic, 8.0.to_f32)
+  hull_rb.shape = p3d_t_shape_convex_hull
+  _ = osmium_h_phys3d_create_or_update_rigidbody(w, 4, &hull_tx, &hull_rb, &hverts[0], 6, nil, 0)
+
+  s: U32 = 0
+  while s < 150
+    osmium_h_phys3d_step(w, 1.0.to_f32 / 60.0.to_f32, nil, nil)
+    s += 1
+  end
+
+  out_tbl = OsmiumTransform3D.zero()
+  out_cap = OsmiumTransform3D.zero()
+  out_hull = OsmiumTransform3D.zero()
+  _ = osmium_h_phys3d_get_body_transform(w, 2, &out_tbl)
+  _ = osmium_h_phys3d_get_body_transform(w, 3, &out_cap)
+  _ = osmium_h_phys3d_get_body_transform(w, 4, &out_hull)
+
+  t.assert(out_tbl.world_position.y > 0.16 and out_tbl.world_position.y < 0.25, "flat table rests on full half_y=0.20 on BVH mesh")
+  up_y = 1.0.to_f32 - 2.0.to_f32 * (out_tbl.rotation.x * out_tbl.rotation.x + out_tbl.rotation.z * out_tbl.rotation.z)
+  t.assert(up_y > 0.96.to_f32, "flat box remains upright on mesh without inscribed-sphere topple")
+  t.assert(out_cap.world_position.y > 0.18 and out_cap.world_position.y < 0.28, "lying capsule rests at radius height on BVH mesh")
+  t.assert(out_hull.world_position.y > 0.25 and out_hull.world_position.y < 0.70, "convex hull supported above BVH mesh")
+
+  osmium_h_phys3d_destroy(w)
+end
+
+def test_constraint_inertia_fixed_hinge_and_cone_limits() -> Void
+  w = osmium_h_phys3d_create()
+  t.assert(w != nil, "phys3d_create succeeds")
+  zero_g = OsmiumVec3.zero()
+  osmium_h_phys3d_set_gravity(w, &zero_g)
+
+  # 1. Fixed constraint between static anchor and elongated beam under transverse impulse
+  a_tx = p3d_make_tx(0.0, 2.0, 0.0)
+  a_rb = p3d_make_box_rb(0.3.to_f32, 0.3.to_f32, 0.3.to_f32, p3d_t_motion_static, 0.0.to_f32)
+  b_tx = p3d_make_tx(1.0, 2.0, 0.0)
+  b_rb = p3d_make_box_rb(0.5.to_f32, 0.15.to_f32, 0.15.to_f32, p3d_t_motion_dynamic, 4.0.to_f32)
+  _ = osmium_h_phys3d_create_or_update_rigidbody(w, 1, &a_tx, &a_rb, nil, 0, nil, 0)
+  _ = osmium_h_phys3d_create_or_update_rigidbody(w, 2, &b_tx, &b_rb, nil, 0, nil, 0)
+  fdesc = OsmP3dConstraint3DDesc.zero()
+  fdesc.entity_a = 1; fdesc.entity_b = 2
+  fdesc.local_anchor_a = OsmiumVec3 { x: 0.5.to_f32, y: 0.0.to_f32, z: 0.0.to_f32 }
+  fdesc.local_anchor_b = OsmiumVec3 { x: -0.5.to_f32, y: 0.0.to_f32, z: 0.0.to_f32 }
+  fdesc.kind = 0 # FIXED
+  fcid = osmium_h_phys3d_create_constraint(w, &fdesc)
+  t.assert(fcid != 0, "fixed constraint created")
+  imp_down = OsmiumVec3 { x: 0.0.to_f32, y: -12.0.to_f32, z: 0.0.to_f32 }
+  osmium_h_phys3d_add_impulse(w, 2, &imp_down)
+
+  s: U32 = 0
+  while s < 60
+    osmium_h_phys3d_step(w, 1.0.to_f32 / 60.0.to_f32, nil, nil)
+    s += 1
+  end
+  out_b = OsmiumTransform3D.zero()
+  _ = osmium_h_phys3d_get_body_transform(w, 2, &out_b)
+  t.assert(out_b.world_position.y > 1.85 and out_b.world_position.x > 0.85, "inertia-weighted fixed lock resists sag and detaching")
+
+  # 2. One-way hinge joint: blocks negative hyperextension while permitting forward flexion
+  parent_tx = p3d_make_tx(6.0, 4.25, 0.0)
+  parent_rb = p3d_make_box_rb(0.15.to_f32, 0.35.to_f32, 0.15.to_f32, p3d_t_motion_static, 0.0.to_f32)
+  child_tx = p3d_make_tx(6.0, 3.2, 0.0)
+  child_rb = p3d_make_box_rb(0.12.to_f32, 0.4.to_f32, 0.12.to_f32, p3d_t_motion_dynamic, 3.0.to_f32)
+  _ = osmium_h_phys3d_create_or_update_rigidbody(w, 10, &parent_tx, &parent_rb, nil, 0, nil, 0)
+  _ = osmium_h_phys3d_create_or_update_rigidbody(w, 11, &child_tx, &child_rb, nil, 0, nil, 0)
+  hdesc = OsmP3dConstraint3DDesc.zero()
+  hdesc.entity_a = 10; hdesc.entity_b = 11
+  hdesc.local_anchor_a = OsmiumVec3 { x: 0.0.to_f32, y: -0.65.to_f32, z: 0.0.to_f32 }
+  hdesc.local_anchor_b = OsmiumVec3 { x: 0.0.to_f32, y: 0.4.to_f32, z: 0.0.to_f32 }
+  hdesc.kind = 1 # HINGE
+  hcid = osmium_h_phys3d_create_constraint(w, &hdesc)
+  t.assert(hcid != 0, "hinge constraint created")
+  bone_dn = OsmiumVec3 { x: 0.0.to_f32, y: -1.0.to_f32, z: 0.0.to_f32 }
+  hinge_x = OsmiumVec3 { x: 1.0.to_f32, y: 0.0.to_f32, z: 0.0.to_f32 }
+  _ = osmium_h_phys3d_set_constraint_limits(w, hcid, &bone_dn, &bone_dn, &hinge_x, 2.0.to_f32, 0.2.to_f32, -0.05.to_f32, 1.8.to_f32, 6)
+
+  # Kick child backward (+Z -> negative hyperextension relative to +X hinge with -Y rest)
+  imp_back = OsmiumVec3 { x: 0.0.to_f32, y: 0.0.to_f32, z: 18.0.to_f32 }
+  osmium_h_phys3d_add_impulse(w, 11, &imp_back)
+  s = 0
+  while s < 30
+    osmium_h_phys3d_step(w, 1.0.to_f32 / 60.0.to_f32, nil, nil)
+    out_step = OsmiumTransform3D.zero()
+    _ = osmium_h_phys3d_get_body_transform(w, 11, &out_step)
+    t.assert(out_step.world_position.z < 0.22, "hinge solver blocks hyperextension across steps")
+    s += 1
+  end
+
+  # Now kick child forward (-Z direction -> valid flexion inside [0, 1.8])
+  imp_fwd = OsmiumVec3 { x: 0.0.to_f32, y: 0.0.to_f32, z: -15.0.to_f32 }
+  osmium_h_phys3d_add_impulse(w, 11, &imp_fwd)
+  s = 0
+  while s < 20
+    osmium_h_phys3d_step(w, 1.0.to_f32 / 60.0.to_f32, nil, nil)
+    s += 1
+  end
+  out_c = OsmiumTransform3D.zero()
+  _ = osmium_h_phys3d_get_body_transform(w, 11, &out_c)
+  t.assert(out_c.world_position.z < -0.25, "hinge allows forward flexion cleanly")
+
+  # 3. Cone limit constraint blocks large lateral excursion past 0.45 rad cone
+  cp_tx = p3d_make_tx(-6.0, 4.25, 0.0)
+  cc_tx = p3d_make_tx(-6.0, 3.2, 0.0)
+  _ = osmium_h_phys3d_create_or_update_rigidbody(w, 20, &cp_tx, &parent_rb, nil, 0, nil, 0)
+  _ = osmium_h_phys3d_create_or_update_rigidbody(w, 21, &cc_tx, &child_rb, nil, 0, nil, 0)
+  cdesc = OsmP3dConstraint3DDesc.zero()
+  cdesc.entity_a = 20; cdesc.entity_b = 21
+  cdesc.local_anchor_a = OsmiumVec3 { x: 0.0.to_f32, y: -0.65.to_f32, z: 0.0.to_f32 }
+  cdesc.local_anchor_b = OsmiumVec3 { x: 0.0.to_f32, y: 0.4.to_f32, z: 0.0.to_f32 }
+  cdesc.kind = 2 # CONE
+  ccid = osmium_h_phys3d_create_constraint(w, &cdesc)
+  _ = osmium_h_phys3d_set_constraint_limits(w, ccid, &bone_dn, &bone_dn, &hinge_x, 0.45.to_f32, 0.35.to_f32, 0.0.to_f32, 0.0.to_f32, 3)
+  imp_lat = OsmiumVec3 { x: 24.0.to_f32, y: 0.0.to_f32, z: 0.0.to_f32 }
+  osmium_h_phys3d_add_impulse(w, 21, &imp_lat)
+  max_cone_dx: F64 = 0.0
+  s = 0
+  while s < 30
+    osmium_h_phys3d_step(w, 1.0.to_f32 / 60.0.to_f32, nil, nil)
+    ocd = OsmiumTransform3D.zero()
+    _ = osmium_h_phys3d_get_body_transform(w, 21, &ocd)
+    dx_c = ocd.world_position.x - (-6.0)
+    if dx_c > max_cone_dx max_cone_dx = dx_c end
+    s += 1
+  end
+  t.assert(max_cone_dx < 0.28, "cone joint limit constrains lateral swing envelope")
+
+  osmium_h_phys3d_destroy(w)
+end
+
+def test_swept_ccd_oblique_spin_and_ricochet() -> Void
+  w = osmium_h_phys3d_create()
+  t.assert(w != nil, "phys3d_create succeeds")
+  zero_g = OsmiumVec3.zero()
+  osmium_h_phys3d_set_gravity(w, &zero_g)
+
+  # Long wall along X at z = 0
+  wall_tx = p3d_make_tx(0.0, 0.0, 0.0)
+  wall_rb = p3d_make_box_rb(20.0.to_f32, 4.0.to_f32, 0.08.to_f32, p3d_t_motion_static, 0.0.to_f32)
+  wall_rb.friction = 0.6.to_f32
+  _ = osmium_h_phys3d_create_or_update_rigidbody(w, 1, &wall_tx, &wall_rb, nil, 0, nil, 0)
+
+  # Fast oblique box at (-2.0, 0.0, -1.5) heading (40, 0, 50) -> must glance +X without tunneling z > 0 or freezing at x = -0.8
+  box_tx = p3d_make_tx(-2.0, 0.0, -1.5)
+  box_rb = p3d_make_box_rb(0.45.to_f32, 0.25.to_f32, 0.20.to_f32, p3d_t_motion_dynamic, 3.0.to_f32)
+  box_rb.use_ccd = 1
+  box_rb.restitution = 0.35.to_f32
+  box_rb.friction = 0.55.to_f32
+  _ = osmium_h_phys3d_create_or_update_rigidbody(w, 2, &box_tx, &box_rb, nil, 0, nil, 0)
+  vel = OsmiumVec3 { x: 40.0.to_f32, y: 0.0.to_f32, z: 50.0.to_f32 }
+  osmium_h_phys3d_set_body_linear_velocity(w, 2, &vel)
+
+  s: U32 = 0
+  while s < 15
+    osmium_h_phys3d_step(w, 1.0.to_f32 / 60.0.to_f32, nil, nil)
+    cur = OsmiumTransform3D.zero()
+    _ = osmium_h_phys3d_get_body_transform(w, 2, &cur)
+    t.assert(cur.world_position.z < 0.0, "oblique CCD projectile never tunnels thin wall")
+    s += 1
+  end
+
+  after = OsmiumTransform3D.zero()
+  av = OsmiumVec3.zero()
+  _ = osmium_h_phys3d_get_body_transform(w, 2, &after)
+  osmium_h_phys3d_get_body_angular_velocity(w, 2, &av)
+  t.assert(after.world_position.x > 1.0, "oblique CCD ricochet continues sliding past impact point along +X")
+  t.assert(av.x * av.x + av.y * av.y + av.z * av.z > 0.01.to_f32, "oblique CCD friction imparts angular spin")
+
+  osmium_h_phys3d_destroy(w)
+end
