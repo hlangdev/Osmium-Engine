@@ -12,6 +12,8 @@
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" /></a>
 </p>
 
+> **Experimental:** Osmium Engine is early, experimental software. Expect rough edges, incomplete subsystems, and breaking changes as development continues.
+
 Osmium Engine is an open-source 2D and 3D game engine written completely in **H**. It includes Vulkan and Direct3D 11 rendering, a built-in pure-H 3D physics engine, a dedicated pure-H 3D particle engine, multi-codec audio and streaming (including HLAV, WAV, FLAC, QOA, and AIFF), UDP multiplayer, `.osave` save/load persistence, hot-reloadable pure-H gameplay scripting (`native/h_sdk/`), a cross-platform pure-H scene editor, and a command-line asset pipeline.
 
 ---
