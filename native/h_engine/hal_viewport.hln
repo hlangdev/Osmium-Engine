@@ -1451,8 +1451,6 @@ end
 def osmium_window_resize(win: Ptr[OsmiumPlatformWindow]?, width: U32, height: U32) -> Void
   if win == nil or width == 0 or height == 0 return end
   w: Ptr[OsmiumPlatformWindow] = win
-  w.width = width
-  w.height = height
   hwnd_opt = w.hwnd
   if hwnd_opt != nil and w.headless == 0
     hwnd_v: Ptr[Void] = hwnd_opt
@@ -1463,20 +1461,23 @@ def osmium_window_resize(win: Ptr[OsmiumPlatformWindow]?, width: U32, height: U3
         skip_swp = true
       end
     end
-    if !skip_swp
-      win_w = width.to_i32
-      win_h = height.to_i32
-      if w.is_child == 0
-        st = w32_get_window_long_ptr_w(hwnd_v, -16).to_u32
-        r = WinRect { left: 0, top: 0, right: win_w, bottom: win_h }
-        _ = w32_adjust_window_rect(&r, st, 0)
-        win_w = r.right - r.left
-        win_h = r.bottom - r.top
-      end
-      # SWP_NOMOVE (0x2) | SWP_NOZORDER (0x4) | SWP_NOACTIVATE (0x10) = 0x16
-      _ = w32_set_window_pos(hwnd_v, nil, 0, 0, win_w, win_h, 0x0016)
-      osm_w32_sync_client_size(w, hwnd_v)
+    if skip_swp
+      return
     end
+    w.width = width
+    w.height = height
+    win_w = width.to_i32
+    win_h = height.to_i32
+    if w.is_child == 0
+      st = w32_get_window_long_ptr_w(hwnd_v, -16).to_u32
+      r = WinRect { left: 0, top: 0, right: win_w, bottom: win_h }
+      _ = w32_adjust_window_rect(&r, st, 0)
+      win_w = r.right - r.left
+      win_h = r.bottom - r.top
+    end
+    # SWP_NOMOVE (0x2) | SWP_NOZORDER (0x4) | SWP_NOACTIVATE (0x10) = 0x16
+    _ = w32_set_window_pos(hwnd_v, nil, 0, 0, win_w, win_h, 0x0016)
+    osm_w32_sync_client_size(w, hwnd_v)
     w.has_prev_mouse = 0
     if w.plat_ctx != nil
       ps = bitcast[Ptr[OsmiumWin32State]](w.plat_ctx)
@@ -1488,6 +1489,9 @@ def osmium_window_resize(win: Ptr[OsmiumPlatformWindow]?, width: U32, height: U3
         osm_w32_warp_to_center(w, ps, hwnd_v)
       end
     end
+  else
+    w.width = width
+    w.height = height
   end
 end
 
@@ -2684,15 +2688,18 @@ end
 def osmium_window_resize(win: Ptr[OsmiumPlatformWindow]?, width: U32, height: U32) -> Void
   if win == nil or width == 0 or height == 0 return end
   w: Ptr[OsmiumPlatformWindow] = win
-  w.width = width
-  w.height = height
   if w.headless == 0 and w.plat_ctx != nil
     px = bitcast[Ptr[OsmiumPosixX11State]](w.plat_ctx)
+    if px.is_fullscreen != 0
+      return
+    end
+    w.width = width
+    w.height = height
     px.warp_pending = 0
     px.need_warp = 0
     w.has_prev_mouse = 0
     dpy_opt = px.display
-    if dpy_opt != nil and px.win_id != 0 and px.fn_resize_window != nil and px.is_fullscreen == 0
+    if dpy_opt != nil and px.win_id != 0 and px.fn_resize_window != nil
       dpy: Ptr[Void] = dpy_opt
       rw = bitcast[@[nogc] Fn(Ptr[Void], U64, U32, U32) -> I32](px.fn_resize_window)
       _ = rw(dpy, px.win_id, width, height)
@@ -2701,6 +2708,9 @@ def osmium_window_resize(win: Ptr[OsmiumPlatformWindow]?, width: U32, height: U3
         _ = fl(dpy)
       end
     end
+  else
+    w.width = width
+    w.height = height
   end
 end
 

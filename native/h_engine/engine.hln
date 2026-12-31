@@ -2328,6 +2328,8 @@ extern "C" def osmium_window_destroy(win: Ptr[Void]?) -> Void = "osmium_window_d
 extern "C" def osmium_window_poll(win: Ptr[Void]?, out_in: Ptr[OsmiumInputState]) -> Void = "osmium_window_poll"
 extern "C" def osmium_window_gamepad(win: Ptr[Void]?, idx: U32, out_st: Ptr[OsmiumGamepadState]) -> I32 = "osmium_window_gamepad"
 extern "C" def osmium_window_resize(win: Ptr[Void]?, w: U32, h: U32) -> Void = "osmium_window_resize"
+extern "C" def osmium_window_set_fullscreen(win: Ptr[Void]?, fullscreen: I32) -> Void = "osmium_window_set_fullscreen"
+extern "C" def osmium_window_is_fullscreen(win: Ptr[Void]?) -> I32 = "osmium_window_is_fullscreen"
 extern "C" def osmium_window_native_handle(win: Ptr[Void]?) -> Ptr[Void]? = "osmium_window_native_handle"
 extern "C" def osmium_window_native_instance(win: Ptr[Void]?) -> Ptr[Void]? = "osmium_window_native_instance"
 extern "C" def osmium_window_size(win: Ptr[Void]?, out_w: Ptr[U32], out_h: Ptr[U32]) -> Void = "osmium_window_size"
@@ -12933,7 +12935,34 @@ def osmium_engine_resize(ep: Ptr[Void]?, width: U32, height: U32) -> Void
   if ep == nil or width == 0 or height == 0 return end
   e = bitcast[Ptr[OsmiumEngine]](ep)
   osmium_window_resize(e.window, width, height)
-  eng_r2d_resize(e, width, height)
+  win_w: U32 = 0
+  win_h: U32 = 0
+  osmium_window_size(e.window, &win_w, &win_h)
+  if win_w > 0 and win_h > 0
+    eng_r2d_resize(e, win_w, win_h)
+  end
+end
+
+@[export("osmium_engine_set_fullscreen")]
+@[nogc]
+def osmium_engine_set_fullscreen(ep: Ptr[Void]?, fullscreen: I32) -> Void
+  if ep == nil return end
+  e = bitcast[Ptr[OsmiumEngine]](ep)
+  osmium_window_set_fullscreen(e.window, fullscreen)
+  win_w: U32 = 0
+  win_h: U32 = 0
+  osmium_window_size(e.window, &win_w, &win_h)
+  if win_w > 0 and win_h > 0
+    eng_r2d_resize(e, win_w, win_h)
+  end
+end
+
+@[export("osmium_engine_is_fullscreen")]
+@[nogc]
+def osmium_engine_is_fullscreen(ep: Ptr[Void]?) -> I32
+  if ep == nil return 0 end
+  e = bitcast[Ptr[OsmiumEngine]](ep)
+  osmium_window_is_fullscreen(e.window)
 end
 
 @[export("osmium_engine_set_playing")]

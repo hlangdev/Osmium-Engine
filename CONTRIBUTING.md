@@ -17,6 +17,12 @@ hlc build -O2 -I tools/osmium_cli tools/osmium_cli/main.hln -o build/bin/osmium
 
 `osmium verify-abi` checks Engine/SDK ABI layout parity. `osmium build` builds the native runtime, shaders, scene editor, sample H scripts, and baked scenes. `osmium test` runs ABI, CLI, engine, editor, and integration tests.
 
+### Optional integrations
+
+- `hvc` (the HV compiler) is optional and only needed to build the sandboxed HV workers (`osmium build-hv`).
+- `corbel` and `verglas` are optional pure-H inputs on non-Windows builds. `osmium build` checks sibling `corbel/` and `verglas/` checkouts (or `CORBEL_DIR` and `VERGLAS_DIR`) to build the Corbel renderer (`corbel/src`) and, when `verglas/src/verglas_cbir_2d.hln` is also present, the opt-in `OSMIUM_CORBEL_VERGLAS=1` pipeline. Without them, it compiles the stubs cleanly.
+- V tools are not required to build Osmium Engine, since the wired-in Verglas path uses pure H (`verglas/src/verglas_cbir_2d.hln`). You only need V if you are working on V-based tools, `verglas_pt.v`, or V bindings in the separate `hlangdev/Verglas` repository.
+
 ## License
 
 All contributions to **Osmium Engine** (`hlangdev/Osmium-Engine`) are submitted under the [Apache License 2.0](LICENSE) (Section 5, Submission of Contributions). Starter media assets under `starter_assets/` and `samples/sandbox_2d/assets/cc0/` are CC0 1.0 Universal. By opening a pull request, you confirm your changes are original work (or properly attributed permissive-licensed code) that you have the right to submit under these terms.
