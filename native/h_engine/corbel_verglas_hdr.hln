@@ -1,0 +1,481 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 buntatoes
+#
+# Opt-in Verglas 2D HDR Corbel IR ("CBIR" v1) compute pipeline adapter for Osmium Engine.
+# Pre-builds and verifies all four clean-room multi-tap kernels from verglas/src/verglas_cbir_2d.hln:
+# - depth_dilate_2d (cross-5 foreground-nearest MV dilation)
+# - temporal_2d     (YCoCg variance clip + Karis weighting + pre-exposure)
+# - sharpen_2d      (5-tap contrast-damped perceptual Laplacian)
+# - framegen_2d     (bidirectional motion-compensated interpolation)
+#
+# Runs deterministically on corbel-sw using Corbel's RGBA32F 2D image and exp2/log2 ops
+# with hv_gate frame-budget enforcement and zero Vulkan/Mesa/Proton disruption.
+
+import "abi" as abi
+import "ir" as ir
+import "ir_verify" as ir_verify
+import "backend_sw" as sw
+import "hv_gate" as hv_gate
+import "verglas_cbir_2d" as cb2d
+
+extern "C" def cv_calloc(n: Usize, sz: Usize) -> Ptr[U8]? = "calloc"
+extern "C" def cv_free(p: Ptr[U8]?) -> Void = "free"
+
+const cv_max_mod_bytes: Usize = 16384
+const cv_max_dim: U32 = 4096
+
+struct CorbelVerglasState
+  mod_dil: StaticArray[U8, 16384]
+  mod_tmp: StaticArray[U8, 16384]
+  mod_shp: StaticArray[U8, 16384]
+  mod_fgn: StaticArray[U8, 16384]
+  len_dil: Usize
+  len_tmp: Usize
+  len_shp: Usize
+  len_fgn: Usize
+
+  width: U32
+  height: U32
+  float_count: Usize
+  hist_valid: U8
+  pad0: StaticArray[U8, 7]
+
+  hist_hdr: Ptr[F32]?
+  curr_hdr: Ptr[F32]?
+  depth_hdr: Ptr[F32]?
+  mv_hdr: Ptr[F32]?
+  dil_hdr: Ptr[F32]?
+  react_hdr: Ptr[F32]?
+  tmp_hdr: Ptr[F32]?
+  out_hdr: Ptr[F32]?
+end
+
+@[nogc]
+def cv_free_buffers(st: Ptr[CorbelVerglasState]) -> Void
+  cv_free(bitcast[Ptr[U8]?](st.hist_hdr))
+  cv_free(bitcast[Ptr[U8]?](st.curr_hdr))
+  cv_free(bitcast[Ptr[U8]?](st.depth_hdr))
+  cv_free(bitcast[Ptr[U8]?](st.mv_hdr))
+  cv_free(bitcast[Ptr[U8]?](st.dil_hdr))
+  cv_free(bitcast[Ptr[U8]?](st.react_hdr))
+  cv_free(bitcast[Ptr[U8]?](st.tmp_hdr))
+  cv_free(bitcast[Ptr[U8]?](st.out_hdr))
+  st.hist_hdr = nil
+  st.curr_hdr = nil
+  st.depth_hdr = nil
+  st.mv_hdr = nil
+  st.dil_hdr = nil
+  st.react_hdr = nil
+  st.tmp_hdr = nil
+  st.out_hdr = nil
+  st.width = 0
+  st.height = 0
+  st.float_count = 0
+  st.hist_valid = 0
+end
+
+@[nogc]
+def cv_ensure_buffers(st: Ptr[CorbelVerglasState], w: U32, h: U32) -> Bool
+  if w == 0 || h == 0 || w > cv_max_dim || h > cv_max_dim
+    return false
+  end
+  if st.width == w && st.height == h && st.hist_hdr != nil && st.dil_hdr != nil
+    return true
+  end
+  cv_free_buffers(st)
+  px = w.to_usize * h.to_usize
+  fc = px * 4
+  nbytes = fc * 4
+  p_hist = cv_calloc(1, nbytes)
+  p_curr = cv_calloc(1, nbytes)
+  p_depth = cv_calloc(1, nbytes)
+  p_mv = cv_calloc(1, nbytes)
+  p_dil = cv_calloc(1, nbytes)
+  p_react = cv_calloc(1, nbytes)
+  p_tmp = cv_calloc(1, nbytes)
+  p_out = cv_calloc(1, nbytes)
+  if p_hist == nil || p_curr == nil || p_depth == nil || p_mv == nil || p_dil == nil || p_react == nil || p_tmp == nil || p_out == nil
+    cv_free(p_hist)
+    cv_free(p_curr)
+    cv_free(p_depth)
+    cv_free(p_mv)
+    cv_free(p_dil)
+    cv_free(p_react)
+    cv_free(p_tmp)
+    cv_free(p_out)
+    return false
+  end
+  st.hist_hdr = bitcast[Ptr[F32]?](p_hist)
+  st.curr_hdr = bitcast[Ptr[F32]?](p_curr)
+  st.depth_hdr = bitcast[Ptr[F32]?](p_depth)
+  st.mv_hdr = bitcast[Ptr[F32]?](p_mv)
+  st.dil_hdr = bitcast[Ptr[F32]?](p_dil)
+  st.react_hdr = bitcast[Ptr[F32]?](p_react)
+  st.tmp_hdr = bitcast[Ptr[F32]?](p_tmp)
+  st.out_hdr = bitcast[Ptr[F32]?](p_out)
+  st.width = w
+  st.height = h
+  st.float_count = fc
+  st.hist_valid = 0
+  true
+end
+
+@[nogc]
+def cv_build_and_verify(b: Ptr[ir.CorbelIrBuilder], dst: Slice[U8]) -> Usize
+  raw_len = b.finalize(dst, nil)
+  if raw_len <= 64 || raw_len.to_usize > dst.len
+    return 0
+  end
+  mlen = raw_len.to_usize
+  rep = ir_verify.CorbelIrReport.zero()
+  if ir_verify.verify_corbel_ir(dst.slice(0, mlen), &rep) != abi.corbel_ok
+    return 0
+  end
+  mlen
+end
+
+@[nogc]
+def cv_srgb_u8_to_linear(v: U8) -> F32
+  c = v.to_f32 / 255.0
+  if c <= 0.04045
+    return c / 12.92
+  end
+  sw.f32_pow_nonneg((c + 0.055) / 1.055, 2.4)
+end
+
+@[nogc]
+def cv_linear_to_srgb_u8(v: F32) -> U8
+  c = sw.f32_clamp(v, 0.0, 1.0)
+  s = c
+  if c <= 0.0031308
+    s = c * 12.92
+  else
+    s = 1.055 * sw.f32_pow_nonneg(c, 1.0.to_f32 / 2.4.to_f32) - 0.055
+    s = sw.f32_clamp(s, 0.0, 1.0)
+  end
+  (s * 255.0 + 0.5).to_i32.to_u8
+end
+
+@[nogc]
+def cv_copy_f32(dst: Ptr[F32], src: Ptr[F32], count: Usize) -> Void
+  i: Usize = 0
+  while i < count
+    dst[i] = src[i]
+    i += 1
+  end
+end
+
+@[nogc]
+@[export("osmium_h_corbel_verglas_hdr_available")]
+def osmium_h_corbel_verglas_hdr_available() -> I32
+  1
+end
+
+@[nogc]
+@[export("osmium_h_corbel_verglas_hdr_destroy")]
+def osmium_h_corbel_verglas_hdr_destroy(ptr: Ptr[Void]?) -> Void
+  if ptr == nil
+    return
+  end
+  st = bitcast[Ptr[CorbelVerglasState]](ptr)
+  cv_free_buffers(st)
+  cv_free(bitcast[Ptr[U8]?](ptr))
+end
+
+@[nogc]
+@[export("osmium_h_corbel_verglas_hdr_create")]
+def osmium_h_corbel_verglas_hdr_create() -> Ptr[Void]?
+  mem_opt = cv_calloc(1, sizeof[CorbelVerglasState]())
+  if mem_opt == nil
+    return nil
+  end
+  st = bitcast[Ptr[CorbelVerglasState]](mem_opt)
+  b_opt = cv_calloc(1, sizeof[ir.CorbelIrBuilder]())
+  if b_opt == nil
+    cv_free(mem_opt)
+    return nil
+  end
+  b = bitcast[Ptr[ir.CorbelIrBuilder]](b_opt)
+
+  cb2d.build_depth_dilate_2d(b)
+  st.len_dil = cv_build_and_verify(b, st.mod_dil.as_slice)
+  cb2d.build_temporal_2d(b)
+  st.len_tmp = cv_build_and_verify(b, st.mod_tmp.as_slice)
+  cb2d.build_sharpen_2d(b)
+  st.len_shp = cv_build_and_verify(b, st.mod_shp.as_slice)
+  cb2d.build_framegen_2d(b)
+  st.len_fgn = cv_build_and_verify(b, st.mod_fgn.as_slice)
+  cv_free(b_opt)
+
+  if st.len_dil == 0 || st.len_tmp == 0 || st.len_shp == 0 || st.len_fgn == 0
+    cv_free(mem_opt)
+    return nil
+  end
+  bitcast[Ptr[Void]?](mem_opt)
+end
+
+@[nogc]
+@[export("osmium_h_corbel_verglas_hdr_run_frame")]
+def osmium_h_corbel_verglas_hdr_run_frame(
+  state_opt: Ptr[Void]?,
+  curr_opt: Ptr[F32]?,
+  depth_opt: Ptr[F32]?,
+  mv_opt: Ptr[F32]?,
+  react_opt: Ptr[F32]?,
+  out_opt: Ptr[F32]?,
+  w: U32,
+  h: U32,
+  sharpness: F32,
+  exposure_ratio: F32,
+  base_curr_weight: F32,
+  reset_history: U8,
+  enable_temporal: U8
+) -> I32
+  if state_opt == nil || curr_opt == nil || depth_opt == nil || mv_opt == nil || out_opt == nil
+    return abi.corbel_err_invalid_arg
+  end
+  st = bitcast[Ptr[CorbelVerglasState]](state_opt)
+  if !cv_ensure_buffers(st, w, h)
+    return abi.corbel_err_invalid_arg
+  end
+
+  fc = st.float_count
+  dispatches: U32 = 2
+  if enable_temporal != 0
+    dispatches = 3
+  end
+  vram_mib = (fc.to_u64 * 4 * 8) / (1024 * 1024)
+  brc = hv_gate.check_frame_budget(0, dispatches, vram_mib)
+  if brc != abi.corbel_ok
+    return brc
+  end
+
+  dil_opt = st.dil_hdr
+  hist_opt = st.hist_hdr
+  tmp_opt = st.tmp_hdr
+  st_react_opt = st.react_hdr
+  if dil_opt == nil || hist_opt == nil || tmp_opt == nil || st_react_opt == nil
+    return abi.corbel_err_invalid_arg
+  end
+  curr: Ptr[F32] = curr_opt
+  depth: Ptr[F32] = depth_opt
+  mv: Ptr[F32] = mv_opt
+  out_buf: Ptr[F32] = out_opt
+  dil: Ptr[F32] = dil_opt
+  hist: Ptr[F32] = hist_opt
+  tmp_b: Ptr[F32] = tmp_opt
+  react: Ptr[F32] = st_react_opt
+  if react_opt != nil
+    react = react_opt
+  else
+    ri: Usize = 0
+    while ri < fc
+      react[ri] = 0.0
+      ri += 1
+    end
+  end
+
+  env_d = sw.SwExecEnv.zero()
+  env_d.hdr_texs[0] = sw.SwHdrImage2D.new(w, h, depth, fc)
+  env_d.hdr_texs[1] = sw.SwHdrImage2D.new(w, h, mv, fc)
+  env_d.hdr_texs[2] = sw.SwHdrImage2D.new(w, h, dil, fc)
+  rc = sw.dispatch_compute_sw(st.mod_dil.as_slice.slice(0, st.len_dil), &env_d, w, h, 1)
+  if rc != abi.corbel_ok
+    return rc
+  end
+
+  sharp_src = curr
+  if enable_temporal != 0
+    inv_w: F32 = 1.0
+    inv_h: F32 = 1.0
+    if w > 1
+      inv_w = 1.0.to_f32 / (w.to_f32 - 1.0)
+    end
+    if h > 1
+      inv_h = 1.0.to_f32 / (h.to_f32 - 1.0)
+    end
+    exp_r = exposure_ratio
+    if !sw.f32_is_finite(exp_r) || exp_r <= 0.0
+      exp_r = 1.0
+    end
+    cw = base_curr_weight
+    if !sw.f32_is_finite(cw) || cw <= 0.0
+      cw = 0.15
+    end
+    env_t = sw.SwExecEnv.zero()
+    env_t.hdr_texs[0] = sw.SwHdrImage2D.new(w, h, curr, fc)
+    env_t.hdr_texs[1] = sw.SwHdrImage2D.new(w, h, hist, fc)
+    env_t.hdr_texs[2] = sw.SwHdrImage2D.new(w, h, dil, fc)
+    env_t.hdr_texs[3] = sw.SwHdrImage2D.new(w, h, react, fc)
+    env_t.hdr_texs[4] = sw.SwHdrImage2D.new(w, h, tmp_b, fc)
+    env_t.params_f[0] = inv_w
+    env_t.params_f[1] = inv_h
+    env_t.params_f[2] = exp_r
+    env_t.params_f[3] = cw
+    if reset_history != 0 || st.hist_valid == 0
+      env_t.params_f[4] = 1.0
+    else
+      env_t.params_f[4] = 0.0
+    end
+    env_t.params_f[5] = 1.5
+    rc = sw.dispatch_compute_sw(st.mod_tmp.as_slice.slice(0, st.len_tmp), &env_t, w, h, 1)
+    if rc != abi.corbel_ok
+      return rc
+    end
+    cv_copy_f32(hist, tmp_b, fc)
+    st.hist_valid = 1
+    sharp_src = tmp_b
+  end
+
+  shp = sw.f32_clamp(sharpness, 0.0, 1.0)
+  env_s = sw.SwExecEnv.zero()
+  env_s.hdr_texs[0] = sw.SwHdrImage2D.new(w, h, sharp_src, fc)
+  env_s.hdr_texs[1] = sw.SwHdrImage2D.new(w, h, out_buf, fc)
+  env_s.params_f[0] = shp
+  env_s.params_f[1] = 0.015
+  sw.dispatch_compute_sw(st.mod_shp.as_slice.slice(0, st.len_shp), &env_s, w, h, 1)
+end
+
+@[nogc]
+@[export("osmium_h_corbel_verglas_hdr_framegen_2d")]
+def osmium_h_corbel_verglas_hdr_framegen_2d(
+  state_opt: Ptr[Void]?,
+  prev_opt: Ptr[F32]?,
+  curr_opt: Ptr[F32]?,
+  mv_p2c_opt: Ptr[F32]?,
+  mv_c2p_opt: Ptr[F32]?,
+  ui_react_opt: Ptr[F32]?,
+  out_opt: Ptr[F32]?,
+  w: U32,
+  h: U32,
+  interp_t: F32
+) -> I32
+  if state_opt == nil || prev_opt == nil || curr_opt == nil || mv_p2c_opt == nil || mv_c2p_opt == nil || out_opt == nil
+    return abi.corbel_err_invalid_arg
+  end
+  st = bitcast[Ptr[CorbelVerglasState]](state_opt)
+  if !cv_ensure_buffers(st, w, h)
+    return abi.corbel_err_invalid_arg
+  end
+  fc = st.float_count
+  vram_mib = (fc.to_u64 * 4 * 6) / (1024 * 1024)
+  brc = hv_gate.check_frame_budget(0, 1, vram_mib)
+  if brc != abi.corbel_ok
+    return brc
+  end
+  st_react_opt = st.react_hdr
+  if st_react_opt == nil
+    return abi.corbel_err_invalid_arg
+  end
+  ui_r: Ptr[F32] = st_react_opt
+  if ui_react_opt != nil
+    ui_r = ui_react_opt
+  else
+    ri: Usize = 0
+    while ri < fc
+      ui_r[ri] = 0.0
+      ri += 1
+    end
+  end
+  inv_w: F32 = 1.0
+  inv_h: F32 = 1.0
+  if w > 1
+    inv_w = 1.0.to_f32 / (w.to_f32 - 1.0)
+  end
+  if h > 1
+    inv_h = 1.0.to_f32 / (h.to_f32 - 1.0)
+  end
+  env_f = sw.SwExecEnv.zero()
+  env_f.hdr_texs[0] = sw.SwHdrImage2D.new(w, h, prev_opt, fc)
+  env_f.hdr_texs[1] = sw.SwHdrImage2D.new(w, h, curr_opt, fc)
+  env_f.hdr_texs[2] = sw.SwHdrImage2D.new(w, h, mv_p2c_opt, fc)
+  env_f.hdr_texs[3] = sw.SwHdrImage2D.new(w, h, mv_c2p_opt, fc)
+  env_f.hdr_texs[4] = sw.SwHdrImage2D.new(w, h, ui_r, fc)
+  env_f.hdr_texs[5] = sw.SwHdrImage2D.new(w, h, out_opt, fc)
+  env_f.params_f[0] = inv_w
+  env_f.params_f[1] = inv_h
+  env_f.params_f[2] = sw.f32_clamp(interp_t, 0.0, 1.0)
+  sw.dispatch_compute_sw(st.mod_fgn.as_slice.slice(0, st.len_fgn), &env_f, w, h, 1)
+end
+
+@[nogc]
+@[export("osmium_h_corbel_verglas_hdr_postprocess_rgba8")]
+def osmium_h_corbel_verglas_hdr_postprocess_rgba8(
+  state_opt: Ptr[Void]?,
+  pixels_opt: Ptr[U8]?,
+  depth_opt: Ptr[F32]?,
+  w: U32,
+  h: U32,
+  sharpness: F32,
+  enable_temporal: U8,
+  reset_history: U8
+) -> I32
+  if state_opt == nil || pixels_opt == nil || depth_opt == nil
+    return abi.corbel_err_invalid_arg
+  end
+  st = bitcast[Ptr[CorbelVerglasState]](state_opt)
+  if !cv_ensure_buffers(st, w, h)
+    return abi.corbel_err_invalid_arg
+  end
+  curr_hdr_opt = st.curr_hdr
+  d_hdr_opt = st.depth_hdr
+  mv_hdr_opt = st.mv_hdr
+  out_hdr_opt = st.out_hdr
+  if curr_hdr_opt == nil || d_hdr_opt == nil || mv_hdr_opt == nil || out_hdr_opt == nil
+    return abi.corbel_err_invalid_arg
+  end
+  px: Ptr[U8] = pixels_opt
+  dp: Ptr[F32] = depth_opt
+  curr: Ptr[F32] = curr_hdr_opt
+  d_hdr: Ptr[F32] = d_hdr_opt
+  mv: Ptr[F32] = mv_hdr_opt
+  out_b: Ptr[F32] = out_hdr_opt
+
+  n_px = w.to_usize * h.to_usize
+  i: Usize = 0
+  while i < n_px
+    off = i * 4
+    curr[off + 0] = cv_srgb_u8_to_linear(px[off + 0])
+    curr[off + 1] = cv_srgb_u8_to_linear(px[off + 1])
+    curr[off + 2] = cv_srgb_u8_to_linear(px[off + 2])
+    curr[off + 3] = px[off + 3].to_f32 / 255.0
+    d_hdr[off + 0] = dp[i]
+    d_hdr[off + 1] = 0.0
+    d_hdr[off + 2] = 0.0
+    d_hdr[off + 3] = 1.0
+    mv[off + 0] = 0.0
+    mv[off + 1] = 0.0
+    mv[off + 2] = 0.0
+    mv[off + 3] = 1.0
+    i += 1
+  end
+
+  rc = osmium_h_corbel_verglas_hdr_run_frame(
+    state_opt,
+    st.curr_hdr,
+    st.depth_hdr,
+    st.mv_hdr,
+    nil,
+    st.out_hdr,
+    w,
+    h,
+    sharpness,
+    1.0,
+    0.2,
+    reset_history,
+    enable_temporal
+  )
+  if rc != abi.corbel_ok
+    return rc
+  end
+
+  i = 0
+  while i < n_px
+    off = i * 4
+    px[off + 0] = cv_linear_to_srgb_u8(out_b[off + 0])
+    px[off + 1] = cv_linear_to_srgb_u8(out_b[off + 1])
+    px[off + 2] = cv_linear_to_srgb_u8(out_b[off + 2])
+    i += 1
+  end
+  abi.corbel_ok
+end

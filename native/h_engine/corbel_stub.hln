@@ -135,3 +135,15 @@ def osmium_h_corbel_capture_rgba8(
 ) -> I32
   0
 end
+
+@[nogc]
+@[export("osmium_h_corbel_raw_buffers")]
+def osmium_h_corbel_raw_buffers(
+  ptr: Ptr[Void]?,
+  out_px: Ptr[Ptr[U8]?],
+  out_depth: Ptr[Ptr[F32]?],
+  out_w: Ptr[U32],
+  out_h: Ptr[U32]
+) -> I32
+  0
+end

@@ -2594,6 +2594,12 @@ extern "C" def osmium_h_corbel_draw_terrain(
 extern "C" def osmium_h_corbel_draw_ui_rect(ptr: Ptr[Void]?, x: F32, y: F32, w: F32, h: F32, cr: U8, cg: U8, cb: U8, ca: U8) -> Void = "osmium_h_corbel_draw_ui_rect"
 extern "C" def osmium_h_corbel_draw_ui_text(ptr: Ptr[Void]?, x: F32, y: F32, scale: F32, text_opt: Ptr[U8]?, text_len: Usize, cr: U8, cg: U8, cb: U8, ca: U8) -> Void = "osmium_h_corbel_draw_ui_text"
 extern "C" def osmium_h_corbel_capture_rgba8(ptr: Ptr[Void]?, out_w: Ptr[U32], out_h: Ptr[U32], out_buf: Ptr[Ptr[U8]?]) -> I32 = "osmium_h_corbel_capture_rgba8"
+extern "C" def osmium_h_corbel_raw_buffers(ptr: Ptr[Void]?, out_px: Ptr[Ptr[U8]?], out_depth: Ptr[Ptr[F32]?], out_w: Ptr[U32], out_h: Ptr[U32]) -> I32 = "osmium_h_corbel_raw_buffers"
+extern "C" def osmium_h_corbel_verglas_hdr_available() -> I32 = "osmium_h_corbel_verglas_hdr_available"
+extern "C" def osmium_h_corbel_verglas_hdr_create() -> Ptr[Void]? = "osmium_h_corbel_verglas_hdr_create"
+extern "C" def osmium_h_corbel_verglas_hdr_destroy(ptr: Ptr[Void]?) -> Void = "osmium_h_corbel_verglas_hdr_destroy"
+extern "C" def osmium_h_corbel_verglas_hdr_postprocess_rgba8(state_opt: Ptr[Void]?, pixels_opt: Ptr[U8]?, depth_opt: Ptr[F32]?, w: U32, h: U32, sharpness: F32, enable_temporal: U8, reset_history: U8) -> I32 = "osmium_h_corbel_verglas_hdr_postprocess_rgba8"
+extern "C" def eng_c_getenv(name: Ptr[U8]) -> Ptr[U8]? = "getenv"
 
 # --- Mesh 3D ---
 extern "C" def osmium_h_mesh_finalize_bounds_and_tangents(verts: Ptr[Void]?, vc: U32, idxs: Ptr[U32]?, ic: U32, out_min: Ptr[OsmiumVec3], out_max: Ptr[OsmiumVec3]) -> Void = "osmium_h_mesh_finalize_bounds_and_tangents"
@@ -3551,6 +3557,10 @@ struct OsmiumEngine
   d3d_r2d: Ptr[Void]?
   vk_r3d: Ptr[Void]?
   corbel_r: Ptr[Void]?
+  corbel_vhdr: Ptr[Void]?
+  corbel_vhdr_enabled: U8
+  corbel_vhdr_reset: U8
+  corbel_vhdr_sharpness: F32
 
   h_phys3d: Ptr[Void]?
   h_vehicles3d: Ptr[Void]?
@@ -5080,6 +5090,22 @@ def eng_render_world_3d_corbel(e: Ptr[OsmiumEngine]) -> Void
         end
       end
       i += 1
+    end
+  end
+  if e.corbel_vhdr_enabled != 0 and e.corbel_vhdr != nil
+    raw_px: Ptr[U8]? = nil
+    raw_dp: Ptr[F32]? = nil
+    rw: U32 = 0
+    rh: U32 = 0
+    if osmium_h_corbel_raw_buffers(cb_opt, &raw_px, &raw_dp, &rw, &rh) != 0
+      prc = osmium_h_corbel_verglas_hdr_postprocess_rgba8(
+        e.corbel_vhdr, raw_px, raw_dp, rw, rh, e.corbel_vhdr_sharpness, 1, e.corbel_vhdr_reset
+      )
+      if prc != 0
+        eng_emit_log(e, 1, "Corbel Verglas 2D HDR postprocess failed or exceeded budget".cstr)
+      else
+        e.corbel_vhdr_reset = 0
+      end
     end
   end
   uq_opt = e.ui_queue
@@ -12544,6 +12570,10 @@ def osmium_engine_destroy(ep: Ptr[Void]?) -> Void
     osmium_save_destroy(e.save_store)
     e.save_store = nil
   end
+  if e.corbel_vhdr != nil
+    osmium_h_corbel_verglas_hdr_destroy(e.corbel_vhdr)
+    e.corbel_vhdr = nil
+  end
   if e.corbel_r != nil
     osmium_h_corbel_destroy(e.corbel_r)
     e.corbel_r = nil
@@ -12730,6 +12760,16 @@ def osmium_engine_create(desc_opt: Ptr[OsmiumViewportDesc]?) -> Ptr[Void]?
     cb_opt = osmium_h_corbel_create(cmode, w, h, &info_buf[0], 2048)
     if cb_opt != nil
       e.corbel_r = cb_opt
+      env_vhdr = eng_c_getenv("OSMIUM_CORBEL_VERGLAS".cstr)
+      if env_vhdr != nil and env_vhdr[0] == 49
+        vh_opt = osmium_h_corbel_verglas_hdr_create()
+        if vh_opt != nil
+          e.corbel_vhdr = vh_opt
+          e.corbel_vhdr_enabled = 1
+          e.corbel_vhdr_reset = 1
+          e.corbel_vhdr_sharpness = 0.5
+        end
+      end
       if cmode == 1
         e.renderer_kind = eng_r2d_corbel_amdgpu
       else

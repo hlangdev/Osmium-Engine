@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 buntatoes
+#
+# Freestanding stub for builds without sibling Corbel + Verglas checkouts
+# (or non-Linux targets).
+
+@[nogc]
+@[export("osmium_h_corbel_verglas_hdr_available")]
+def osmium_h_corbel_verglas_hdr_available() -> I32
+  0
+end
+
+@[nogc]
+@[export("osmium_h_corbel_verglas_hdr_create")]
+def osmium_h_corbel_verglas_hdr_create() -> Ptr[Void]?
+  nil
+end
+
+@[nogc]
+@[export("osmium_h_corbel_verglas_hdr_destroy")]
+def osmium_h_corbel_verglas_hdr_destroy(ptr: Ptr[Void]?) -> Void
+end
+
+@[nogc]
+@[export("osmium_h_corbel_verglas_hdr_run_frame")]
+def osmium_h_corbel_verglas_hdr_run_frame(
+  state_opt: Ptr[Void]?,
+  curr_opt: Ptr[F32]?,
+  depth_opt: Ptr[F32]?,
+  mv_opt: Ptr[F32]?,
+  react_opt: Ptr[F32]?,
+  out_opt: Ptr[F32]?,
+  w: U32,
+  h: U32,
+  sharpness: F32,
+  exposure_ratio: F32,
+  base_curr_weight: F32,
+  reset_history: U8,
+  enable_temporal: U8
+) -> I32
+  -1
+end
+
+@[nogc]
+@[export("osmium_h_corbel_verglas_hdr_framegen_2d")]
+def osmium_h_corbel_verglas_hdr_framegen_2d(
+  state_opt: Ptr[Void]?,
+  prev_opt: Ptr[F32]?,
+  curr_opt: Ptr[F32]?,
+  mv_p2c_opt: Ptr[F32]?,
+  mv_c2p_opt: Ptr[F32]?,
+  ui_react_opt: Ptr[F32]?,
+  out_opt: Ptr[F32]?,
+  w: U32,
+  h: U32,
+  interp_t: F32
+) -> I32
+  -1
+end
+
+@[nogc]
+@[export("osmium_h_corbel_verglas_hdr_postprocess_rgba8")]
+def osmium_h_corbel_verglas_hdr_postprocess_rgba8(
+  state_opt: Ptr[Void]?,
+  pixels_opt: Ptr[U8]?,
+  depth_opt: Ptr[F32]?,
+  w: U32,
+  h: U32,
+  sharpness: F32,
+  enable_temporal: U8,
+  reset_history: U8
+) -> I32
+  -1
+end
