@@ -116,7 +116,7 @@ def find_hlc() -> Result[String, String]
     loc = path.join(hm, rel_h)
     if fs.is_file(loc) return Result[String, String].ok(loc) end
   end
-  Result[String, String].err("could not locate 'hlc' H compiler in PATH or ~/.local/bin/hlc\nhint: install H compiler from https://h-lang.dev (https://github.com/hlangdev/h-lang) and add it to PATH")
+  Result[String, String].err("could not locate 'hlc' H compiler in PATH or ~/.local/bin/hlc\nhint: install H compiler from https://h-lang.dev (https://github.com/hlangdev/H) and add it to PATH")
 end
 
 def find_hvc_opt() -> String?

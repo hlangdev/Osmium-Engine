@@ -57,8 +57,8 @@ jobs:
           set -eu
           rm -rf "$HOME/hlang"
           mkdir -p "$HOME/hlang"
-          if ! gh release download --repo hlangdev/h-lang --pattern "h-*-linux-x86_64.tar.gz" --dir "$HOME/hlang" --clobber; then
-            curl -fsSL "https://github.com/hlangdev/h-lang/releases/download/v0.5.3/h-0.5.3-linux-x86_64.tar.gz" -o "$HOME/hlang/h-0.5.3-linux-x86_64.tar.gz"
+          if ! gh release download --repo hlangdev/H --pattern "h-*-linux-x86_64.tar.gz" --dir "$HOME/hlang" --clobber; then
+            curl -fsSL "https://github.com/hlangdev/H/releases/download/v0.5.3/h-0.5.3-linux-x86_64.tar.gz" -o "$HOME/hlang/h-0.5.3-linux-x86_64.tar.gz"
           fi
           ARCHIVE="$(find "$HOME/hlang" -maxdepth 1 -name 'h-*-linux-x86_64.tar.gz' | head -n 1)"
           tar -xzf "$ARCHIVE" -C "$HOME/hlang"
@@ -135,7 +135,7 @@ jobs:
           $zipPath = "$env:RUNNER_TEMP\hlang.zip"
           $downloaded = $false
           try {
-            gh release download --repo hlangdev/h-lang --pattern "*-windows-x86_64.zip" --dir "$env:RUNNER_TEMP\hlang_dl" --clobber
+            gh release download --repo hlangdev/H --pattern "*-windows-x86_64.zip" --dir "$env:RUNNER_TEMP\hlang_dl" --clobber
             $dlZip = Get-ChildItem -Path "$env:RUNNER_TEMP\hlang_dl" -Filter "*-windows-x86_64.zip" | Select-Object -First 1
             if ($dlZip) {
               Copy-Item $dlZip.FullName $zipPath -Force
@@ -146,9 +146,9 @@ jobs:
           }
           if (-not $downloaded) {
             try {
-              Invoke-WebRequest -Uri "https://github.com/hlangdev/h-lang/releases/download/v0.5.3/h-0.5.3-windows-x86_64.zip" -OutFile $zipPath
+              Invoke-WebRequest -Uri "https://github.com/hlangdev/H/releases/download/v0.5.3/h-0.5.3-windows-x86_64.zip" -OutFile $zipPath
             } catch {
-              Invoke-WebRequest -Uri "https://github.com/hlangdev/h-lang/releases/download/v0.5.0/h-0.5.0-windows-x86_64.zip" -OutFile $zipPath
+              Invoke-WebRequest -Uri "https://github.com/hlangdev/H/releases/download/v0.5.0/h-0.5.0-windows-x86_64.zip" -OutFile $zipPath
             }
           }
           Expand-Archive -Path $zipPath -DestinationPath "$env:RUNNER_TEMP\hlang" -Force
@@ -235,7 +235,7 @@ jobs:
             set -eu
             rm -rf "$HOME/hlang"
             mkdir -p "$HOME/hlang"
-            curl -fsSL "https://github.com/hlangdev/h-lang/releases/download/v0.5.3/h-0.5.3-freebsd-x86_64.tar.gz" -o "$HOME/hlang/h-0.5.3-freebsd-x86_64.tar.gz"
+            curl -fsSL "https://github.com/hlangdev/H/releases/download/v0.5.3/h-0.5.3-freebsd-x86_64.tar.gz" -o "$HOME/hlang/h-0.5.3-freebsd-x86_64.tar.gz"
             tar -xzf "$HOME/hlang/h-0.5.3-freebsd-x86_64.tar.gz" -C "$HOME/hlang"
             rm -f "$HOME/hlang/h-0.5.3-freebsd-x86_64.tar.gz"
             HLC_BIN="$(find "$HOME/hlang" -type f -name hlc | head -n 1)"
