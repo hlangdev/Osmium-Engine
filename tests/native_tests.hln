@@ -6331,6 +6331,7 @@ def test_v12_particle_engine_3d() -> Void
   _ = nt_printf("  [PASS] ABI v12 Dedicated Pure-H 3D Particle Engine (16K SoA, Force Fields, Presets & Decal Feedback)\n".cstr)
 end
 
+@[nogc]
 def test_v12_scale_up_pillars(root: Ptr[U8]) -> Void
   desc = OsmiumViewportDesc.zero()
   desc.width = 640; desc.height = 360; desc.headless = 1; desc.graphics_backend = osmium_gfx_vulkan
@@ -6668,6 +6669,7 @@ def test_v13_systems() -> Void
   osmium_engine_destroy(eng)
 end
 
+@[nogc]
 def test_native_h_script_hot_reload(root: Ptr[U8]) -> Void
   tmp_dir = StaticArray[U8, 1024].zero()
   nt_join2(&tmp_dir[0], 1024, root, "build/test_native_script_tmp".cstr)
