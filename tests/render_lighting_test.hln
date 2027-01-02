@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Unit and invariant tests for CSM shadows, clustered forward+ lights,
 # hierarchical-Z occlusion culling, and Bayer 4x4 LOD cross-fade.
 

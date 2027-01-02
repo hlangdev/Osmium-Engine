@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Unit tests for anim_tree.hln and character_motion_ext.hln.
 
 import "std/test" as t

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - 3D ballistics penetration/ricochet, radial shockwave falloff,
 # HDR FP16 ACES filmic tonemapping to sRGB RGBA8, and 2D particle simulation
 # kernels in @[nogc] H (replaces CPU kernels in physics_3d.cpp, vk_context.cpp, engine.cpp).

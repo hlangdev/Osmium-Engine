@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Cross-platform 48 kHz 64-voice 4-bus audio mixer, multi-codec loader,
 # and Windows WASAPI / WinMM waveOut + POSIX PulseAudio / ALSA / headless backend in @[nogc] H
 # (replaces native/c_hal/audio_wasapi.c).

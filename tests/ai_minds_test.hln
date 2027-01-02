@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Tests for native/h_engine/ai_minds.hln: Thought node composites and
 # modifiers, running resume and abort-on-interrupt, cooldown/time-limit/wait
 # timing, deterministic weighted picks, blueprint validation, shared

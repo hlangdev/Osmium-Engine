@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Core C-ABI 3D types and @[nogc] math primitives in H.
 
 extern "C" def osm_sqrtf(x: F32) -> F32 = "sqrtf"

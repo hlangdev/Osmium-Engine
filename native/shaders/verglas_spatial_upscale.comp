@@ -1,6 +1,6 @@
 #version 450
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 buntatoes
+// Copyright 2026 The H Project Contributors
 
 // 2x2 structure-tensor elliptical Lanczos-2 spatial upscaler in perceptual
 // sqrt HDR space with local 2x2 anti-ringing deringing.

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 #
 # Bounded command-stack undo/redo ring buffer with edit coalescing and
 # revision-based dirty-state tracking for the Osmium Scene Editor.

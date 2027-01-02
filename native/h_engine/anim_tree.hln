@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Pure-H @[nogc] animation state machine, 1D/2D blend spaces,
 # and one-shot action controller with rig_blend_ik pose evaluation helpers.
 # State machine transition semantics (immediate/sync/at_end, auto/condition

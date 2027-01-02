@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Unified --freestanding pure-H native engine core compilation unit.
 # Compile with: hlc -c --freestanding --pic -O2 -I native/h_engine native/h_engine/osmium_h_core.hln -o osmium_h_core.o
 

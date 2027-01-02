@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Dual-Plane HV Content Import Guard.
 # Validates untrusted intent profiles ("osmintents 1"), .osave v1 headers, and
 # Lingua key/value tables inside a kernel-sandboxed Target worker, staging

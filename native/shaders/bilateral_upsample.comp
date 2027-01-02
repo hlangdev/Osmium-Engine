@@ -1,6 +1,6 @@
 #version 450
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 buntatoes
+// Copyright 2026 The H Project Contributors
 // Half-resolution depth- and normal-aware bilateral upsampler for SSR, SSAO,
 // and volumetric light shafts. Uses strictly explicit textureLod(..., 0.0)
 // sampling with zero implicit-derivative or divergent fwidth/texture() calls.

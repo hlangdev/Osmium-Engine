@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Unit tests for native/h_engine/story_graph.hln: linear and branching dialogue,
 # choice filtering and locked flags, token board types/conditions/mutations, gate
 # routing, signal queue drain/overflow, UTF-8 typewriter reveal with punctuation

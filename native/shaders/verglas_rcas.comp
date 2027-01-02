@@ -1,6 +1,6 @@
 #version 450
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 buntatoes
+// Copyright 2026 The H Project Contributors
 
 // Contrast-damped 5-tap perceptual Laplacian sharpener in sqrt HDR space
 // with smooth noise suppression, halo damping, and local min/max clamping.

@@ -1,6 +1,6 @@
 #version 450
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 buntatoes
+// Copyright 2026 The H Project Contributors
 //
 // Conservative hierarchical-Z (Hi-Z) depth pyramid downsample compute shader.
 // Supports both standard-Z (max reduction, farthest = 1.0) and reversed-Z

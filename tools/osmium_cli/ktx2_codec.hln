@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 #
-# Clean-room @[nogc] KTX2 container parser, validator, KVD reader, minimal writer,
+# Independent @[nogc] KTX2 container parser, validator, KVD reader, minimal writer,
 # and Vulkan format/block-size/mip-extent sizing helpers (R8G8B8A8, BCn, ETC2, ASTC).
 # Strictly zero-allocation and safe for --freestanding compilation.
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Pure-H @[nogc] PNG RGBA8 encoder and decoder (RFC 1950 zlib +
 # RFC 1951 stored/fixed/dynamic DEFLATE + PNG filters 0..4 + color types 0/2/3/4/6).
 # Replaces the PNG codec in native/cpp_engine/png_loader.cpp.

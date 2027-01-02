@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Unit and ABI tests for standalone Verglas modules:
 # verglas_pacing, verglas_cut_detect, verglas_denoise,
 # verglas_framegen_bridge, verglas_masks, and verglas_optflow.

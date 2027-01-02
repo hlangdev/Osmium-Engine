@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - 13-part humanoid ragdoll anatomical zone mapping, active
 # stagger/getting-up/hit-recoil joint pose solver, and stateful articulated
 # ragdoll system in @[nogc] H.

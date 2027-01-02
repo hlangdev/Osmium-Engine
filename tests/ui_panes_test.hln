@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Unit tests for native/h_engine/ui_panes.hln: pins, stacks, clipping, hit
 # testing, pointer and directional interaction, events, draw lists, scaling,
 # generational handles, capacity limits, and invalid inputs.

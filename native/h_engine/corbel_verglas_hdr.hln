@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 buntatoes
+# Copyright (c) 2026 The H Project Contributors
 #
 # Opt-in Verglas 2D HDR Corbel IR ("CBIR" v1) compute pipeline adapter for Osmium Engine.
-# Pre-builds and verifies all four clean-room multi-tap kernels from verglas/src/verglas_cbir_2d.hln:
+# Pre-builds and verifies all four multi-tap kernels from verglas/src/verglas_cbir_2d.hln:
 # - depth_dilate_2d (cross-5 foreground-nearest MV dilation)
 # - temporal_2d     (YCoCg variance clip + Karis weighting + pre-exposure)
 # - sharpen_2d      (5-tap contrast-damped perceptual Laplacian)

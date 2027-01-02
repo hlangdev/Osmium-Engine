@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Regression tests for native/h_sdk/osmium_gameplay.hln: ABI v13 input polling
 # into input_intents and ui_panes draw list submission with software clipping.
 

@@ -1,6 +1,6 @@
 #version 450
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 buntatoes
+// Copyright 2026 The H Project Contributors
 
 // Coarse-to-fine pyramidal Lucas-Kanade optical flow compute shader:
 // - Classical 1981 gradient structure tensor with separable 5x5 binomial weights

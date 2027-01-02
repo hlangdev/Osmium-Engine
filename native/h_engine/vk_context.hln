@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Shared Vulkan 1.0/1.1/1.2 Context, Swapchain, Texture/Atlas Registry,
 # Sampler Cache, HDR/Bloom Post-Process, and Framebuffer Capture in @[nogc] H
 # (replaces native/cpp_engine/vk_context.cpp).

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Noise Fields: deterministic seeded PRNG, stateless 2D/3D lattice
 # hashing, value and gradient noise with quintic smoothstep interpolation, periodic
 # tileable 2D noise, fractal layering (fBm, ridged, billow, domain-warped fBm),

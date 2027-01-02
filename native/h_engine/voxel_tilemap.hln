@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Voxel procedural noise, 2D fBM heightfields, and 2D tilemap/camera
 # projection & FNV-1a hashing kernels in @[nogc] H
 # (replaces math/noise kernels in voxel_world.cpp and tilemap_2d.cpp).

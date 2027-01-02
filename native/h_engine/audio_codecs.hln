@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Pure-H @[nogc] audio format detection and multi-codec decoders:
 #   - WAV (PCM 8/16/24/32-bit, IEEE float32, IMA-ADPCM mono & stereo, WAVE_FORMAT_EXTENSIBLE)
 #   - FLAC (RFC 9639 native decoder: STREAMINFO, CONSTANT/VERBATIM/FIXED/LPC, Rice/Rice2, stereo decorrelation)

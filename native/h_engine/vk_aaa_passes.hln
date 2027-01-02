@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # AAA Vulkan Compute Rendering Subsystems in @[nogc] H:
 # - Dynamic HDRI IBL cubemap synthesis, mipmap chain, GGX prefilter, irradiance & split-sum BRDF LUT
 # - Hierarchical Min-Z (Hi-Z) 6-mip depth pyramid

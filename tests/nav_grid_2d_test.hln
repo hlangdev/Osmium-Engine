@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Tests for native/h_engine/nav_grid_2d.hln: Path Grid editing and versioning,
 # A* and jump-point Routes, step modes and corner rules, weighted terrain,
 # node budgets, nearest-cell fallback, regions, smoothing, world conversion,

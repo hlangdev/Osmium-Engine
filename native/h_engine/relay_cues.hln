@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Relays, Cues and Beats: a fixed-capacity gameplay signalling hub.
 #
 # Relays are named, typed event channels. Listeners subscribe with a callback,

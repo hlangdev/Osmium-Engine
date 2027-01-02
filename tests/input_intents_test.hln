@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Tests for native/h_engine/input_intents.hln: snapshot filling, trigger
 # validation, per-frame edges and press buffering, dead-zone shaping, diagonal
 # clamping, gamepad selection, rebinding capture, conflict queries, and the

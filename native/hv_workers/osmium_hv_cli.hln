@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Standalone pure-H CLI host invoking Osmium Engine's attested dual-plane HV
 # workers (osmium_content_guard and osmium_agent_guard) via std/hv_host.
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Hierarchical skeletal rigs, pose cross-fade blending, masked
 # upper-body layers, additive local-space recoil/sway, analytical 2-bone IK with
 # pole vector stability, and named world-space socket extraction in @[nogc] H.

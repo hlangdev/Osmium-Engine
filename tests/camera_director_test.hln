@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Tests for native/h_engine/camera_director.hln: shot lifecycle and generational
 # handles, priority selection, eased pose blending, follow rigs with dead-zone
 # and look-ahead, lock-on tracking, dolly rails, trauma shake mixing, safety

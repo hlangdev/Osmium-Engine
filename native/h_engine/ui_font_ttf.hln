@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Pure-H @[nogc] SFNT/TTF outline parser, 4x4 supersampled scanline rasterizer,
 # shelf-packed 8-bit grayscale glyph atlas, and text measurement helper.
 # Zero heap allocations and zero external C dependencies.

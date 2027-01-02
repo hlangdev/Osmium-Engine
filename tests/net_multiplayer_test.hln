@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Integration and unit tests for Osmium pure-H UDP multiplayer and entity replication transport.
 
 import "std/test" as t

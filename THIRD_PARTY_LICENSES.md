@@ -29,7 +29,7 @@ Osmium Engine does not bundle, statically link, or redistribute the libraries an
 ## `hllibs` (`hlwin`, `hlgraphics`, `hlgui`)
 
 Source: `https://github.com/hlangdev/hllibs`  
-Copyright 2026 buntatoes  
+Copyright 2026 The H Project Contributors  
 Licensed under the **Apache License, Version 2.0** (full text below).
 
 ---

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Dual-Plane HV Agent Command Guard.
 # Receives untrusted agent commands over the framed HV host channel inside an
 # OS-sandboxed Target worker, enforces quantitative branch/residual provenance

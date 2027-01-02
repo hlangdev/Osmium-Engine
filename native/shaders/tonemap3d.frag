@@ -232,7 +232,7 @@ vec2 to_depth_uv(vec2 logical_uv, vec2 scale, vec2 texel) {
     return clamp((logical_uv + pc.depth_jitter.xy) * scale, lo, hi);
 }
 
-// Clean-room 4x4 Catmull-Rom bicubic fallback upsampler in perceptual sqrt HDR space
+// 4x4 Catmull-Rom bicubic fallback upsampler in perceptual sqrt HDR space
 // with local 2x2 min/max anti-ringing clamp (used only if compute Verglas Spatial is unavailable).
 float catmull_rom_w(float x) {
     float t = abs(x);
@@ -282,7 +282,7 @@ vec3 sample_hdr_bicubic(vec2 logical_uv, vec2 scale) {
     return res * res;
 }
 
-// Clean-room 5-tap contrast-damped Laplacian sharpener in perceptual sRGB space [0..1]
+// 5-tap contrast-damped Laplacian sharpener in perceptual sRGB space [0..1]
 vec3 apply_clean_sharpen(vec3 c, vec3 n, vec3 w, vec3 e, vec3 s_px, float sharpness01) {
     float s = clamp(sharpness01, 0.0, 1.0);
     if (s <= 0.001) return c;

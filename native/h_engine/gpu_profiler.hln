@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Standalone @[nogc] Vulkan timestamp profiler with ring-buffered VkQueryPool
 # slot tracking, wrap-safe tick conversion, rolling pass statistics, and the
 # shared push-constant layout for bilateral half-resolution upsampling.

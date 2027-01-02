@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Pure-H (@[nogc], zero-syscall) validators shared by Osmium Engine HV workers.
 # Rejects unsafe relative names, control characters, malformed intent profiles,
 # invalid .osave headers, and malformed Lingua key/value lines.

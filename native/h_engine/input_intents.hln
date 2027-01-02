@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - player intent mapping in @[nogc] H.
 #
 # An Intent Profile holds up to 64 named Intents. Each Intent has a kind

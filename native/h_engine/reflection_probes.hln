@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Box-projected local reflection probe registry, parallax ray-box projection,
 # priority-aware multi-probe blending, amortized Time-of-Day face baking
 # scheduler, and std140-packed GPU UBO export. Fully @[nogc] with zero heap

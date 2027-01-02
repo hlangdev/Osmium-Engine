@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Pure-H @[nogc] CharacterBody3D-style slide/floor/wall
 # motion policy helpers and combat-feel timers (hitstop, knockback decay,
 # coyote/jump/attack input buffers).

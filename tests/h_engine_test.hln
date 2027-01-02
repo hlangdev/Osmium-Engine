@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Unit tests for Osmium pure-H native core modules (hal_clock, hal_dynlib, hal_mem, decal_3d, terrain_3d).
 
 import "std/test" as t

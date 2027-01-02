@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 #
 # hiz_occlusion: pure-H @[nogc] hierarchical-Z (Hi-Z) depth pyramid helpers,
 # mip-level selector from screen-space AABB footprint, standard-Z / reversed-Z

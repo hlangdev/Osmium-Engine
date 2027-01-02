@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Double-precision 3D rigid body physics, terrain heightfield,
 # static triangle mesh, character controller, buoyancy, breakable constraints,
 # ballistics, and radial shockwave engine in @[nogc] H.

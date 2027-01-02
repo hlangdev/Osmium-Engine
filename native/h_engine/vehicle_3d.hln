@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - 3D vehicle tire friction, aero downforce/drag, TCS/ABS control,
 # slip estimation, chassis damage kernels, and stateful 4-wheel raycast vehicle
 # simulation system in @[nogc] H.

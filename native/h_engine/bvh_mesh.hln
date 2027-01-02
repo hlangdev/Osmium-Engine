@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Pure-H @[nogc] caller-owned static-buffer triangle-mesh BVH
 # using binned Surface Area Heuristic (SAH) construction, iterative bounded-stack
 # traversal, fast Moller-Trumbore ray-triangle raycasting, and AABB overlap queries.

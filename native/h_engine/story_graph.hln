@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Story Graph: branching narrative and dialogue runtime in @[nogc] H.
 #
 # A Story Graph holds up to 256 Cards (line, choice, gate, signal, end) backed by

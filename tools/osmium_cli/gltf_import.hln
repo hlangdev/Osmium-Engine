@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 #
-# Clean-room @[nogc] glTF 2.0 / GLB v2 binary container parser, metadata extractor,
+# Independent @[nogc] glTF 2.0 / GLB v2 binary container parser, metadata extractor,
 # vertex attribute decoder, and Osmium ORMS v1 (.omesh) packer.
 # Strictly zero-allocation and safe for --freestanding compilation.
 

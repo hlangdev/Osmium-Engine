@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Path Grid routing for 2D cell maps in @[nogc] H.
 #
 # A Path Grid (OsmGridMap) is a row-major cell map of up to 256 x 256 cells.

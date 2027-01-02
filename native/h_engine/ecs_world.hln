@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Stateful ECS world, entity registry, 2D/3D component store,
 # sprite animation UV & state machine, 3D parent-child hierarchy solver,
 # entity listing, and binary .oscene (v1-v5 2D/3D + additive cell) loader

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Lingua text localization. A caller-owned context holds up to
 # 16 Phrasebooks (one per locale tag) sharing a fixed entry table and a UTF-8
 # text pool. Keys are hashed with 64-bit FNV-1a into chained buckets and verified

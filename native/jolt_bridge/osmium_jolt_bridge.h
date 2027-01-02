@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* Copyright 2026 buntatoes */
+/* Copyright 2026 The H Project Contributors */
 /* Osmium Engine - Jolt Physics 3D C-ABI bridge header. */
 /* Bridges upstream Jolt Physics (MIT) using Godot modules/jolt_physics (MIT) */
 /* layer-mapping, group-filter, 6DOF/SwingTwist joint, and character idioms. */

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Pure-H host test harness spawning Osmium Engine's dual-plane HV workers
 # (osmium_agent_guard and osmium_content_guard) via std/hv_host.
 

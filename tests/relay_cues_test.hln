@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Tests for relay_cues.hln: relay registration, priority-ordered dispatch,
 # one-shot listeners, generational handles, mutation during dispatch, queued
 # flush and overflow, recursion guard, owner cleanup, cue timing (catch-up,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 buntatoes
+// Copyright 2026 The H Project Contributors
 // Unity translation unit 3/3 for vendored Jolt Physics (MIT, third_party/jolt_physics).
 
 #include <Jolt/Jolt.h>

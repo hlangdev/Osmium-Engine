@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Comprehensive tests for Osmium's pure-H 3D rigid body physics engine:
 # 1D SAP broadphase, 4-point clipped OBB-OBB manifolds, warm-started 2-axis
 # Coulomb friction, body sleeping & wake propagation, per-mesh Triangle BVH,

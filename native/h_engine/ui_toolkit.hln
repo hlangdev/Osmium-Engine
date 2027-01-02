@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - pure-H @[nogc] runtime UI toolkit primitives.
 # Provides theme tokens, pixel-snapped DPI scaling, scissor clip and scroll
 # container math, focus/gamepad directional navigation, UTF-8-safe text input

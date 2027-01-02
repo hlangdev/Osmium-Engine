@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Unit tests for native/h_engine/motion_reels.hln: easing endpoints and shape,
 # Hermite and Bezier time-curve math, key ordering and sampling for every lane
 # kind and interpolation, mark crossing in all playback modes (including

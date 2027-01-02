@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 #
 # clustered_lights: pure-H @[nogc] view-space logarithmic Z-sliced cluster
 # grid builder, cluster AABB computation (from FOV/aspect or inverse

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Pure-H @[nogc] 32-bit collision/raycast layer bitmasks,
 # local collider offset pose composition, exact closest-point-on-triangle and
 # capsule-vs-triangle depenetration, flat iterative AABB BVH builder, zero-tunneling

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Fixed-step Replay Tape with run-length input compression,
 # sparse per-tick state digest Markers for desync detection, deterministic
 # rolling hash helpers, and ORTP v1 binary serialization with IEEE CRC32.

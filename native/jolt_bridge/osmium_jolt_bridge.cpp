@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 buntatoes
+// Copyright 2026 The H Project Contributors
 // Osmium Engine - Jolt Physics 3D C-ABI bridge implementation.
 // Wraps upstream Jolt Physics (MIT, third_party/jolt_physics) using
 // Godot Engine 4 modules/jolt_physics (MIT) layer-mapping, group-filter,

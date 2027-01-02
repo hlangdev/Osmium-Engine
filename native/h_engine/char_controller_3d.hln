@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Pure-H @[nogc] kinematic 3D capsule character controller
 # state machine (grounded, rising, falling, sliding) with collide-and-slide,
 # slope limit, automatic step-up with ceiling clearance, ground snap,

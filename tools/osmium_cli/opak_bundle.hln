@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - deterministic .opak v1 export bundle format.
 # Provides little-endian header/TOC serialization, IEEE CRC32 and FNV-1a 64-bit
 # checksums, strict overflow/bounds verification, path-traversal rejection,

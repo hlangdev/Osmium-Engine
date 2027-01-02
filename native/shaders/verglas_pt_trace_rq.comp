@@ -1,7 +1,7 @@
 #version 460
 #extension GL_EXT_ray_query : require
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 buntatoes
+// Copyright 2026 The H Project Contributors
 //
 // Verglas Fast-RT - Hardware Ray-Query Path Tracer (VK_KHR_ray_query)
 //

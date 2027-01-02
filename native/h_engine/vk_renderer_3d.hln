@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Vulkan 3D PBR, Skinned Mesh, Terrain, Water, Skybox, CSM Shadow,
 # Projected Decal, Forward+ Tiled Lighting, Debug/Gizmo & ACES Tonemap Renderer
 # in @[nogc] H (replaces native/cpp_engine/vk_renderer_3d.cpp).

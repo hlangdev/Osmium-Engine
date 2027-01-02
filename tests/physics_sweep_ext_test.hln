@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Deterministic test suite for physics_sweep_ext.hln covering
 # collision layer bitmasks, local collider offset composition, exact closest-point
 # and capsule-vs-triangle tests, BVH construction, anti-tunneling high-speed sweeps,

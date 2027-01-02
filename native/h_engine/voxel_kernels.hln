@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Voxel Amanatides-Woo 3D DDA raycast, 16x16x16 greedy chunk
 # mesher with cardinal 4-neighbor AO, 256x4 AO palette builder, and .ovox RLE
 # chunk codec in pure @[nogc] H.

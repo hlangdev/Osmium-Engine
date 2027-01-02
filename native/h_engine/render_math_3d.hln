@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - 3D renderer CPU hot loops: double-precision texel-snapped CSM
 # shadow cascades and parallel Forward+ 32x32 screen-space tiled light binning
 # in @[nogc] H (replaces CPU culling/shadow math of native/cpp_engine/vk_renderer_3d.cpp).

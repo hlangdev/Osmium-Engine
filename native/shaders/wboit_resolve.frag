@@ -1,6 +1,6 @@
 #version 450
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 buntatoes
+// Copyright 2026 The H Project Contributors
 //
 // Weighted Blended Order-Independent Transparency (WBOIT) full-screen resolve
 // and composite pass. Pairs with bloom_post.vert full-screen triangle vertex

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Arena and fixed-stride pool allocators (replaces native/c_hal/mem_arena.c).
 
 extern "C" def osm_mem_malloc(size: Usize) -> Ptr[U8]? = "malloc"

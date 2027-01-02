@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Unit tests for tools/osmium_cli/gltf_import.hln (GLB v2 container, glTF 2.0
 # metadata extractors, attribute decoding, and ORMS v1 packing).
 

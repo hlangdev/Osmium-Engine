@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # End-to-end tests for Osmium's Jolt Physics 3D bridge (native/h_engine/jolt_physics_3d.hln).
 
 import "std/test" as t

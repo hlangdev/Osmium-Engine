@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Tests for native/h_engine/lingua.hln: locale tag normalization, fallback chain,
 # plural rule families, Slot formatting and UTF-8-safe truncation, CSV and
 # key = value import (quoting, BOM, CRLF, error positions, UTF-8 validation),

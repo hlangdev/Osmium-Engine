@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - retained pane UI in @[nogc] H.
 #
 # Panes are retained UI elements kept in a fixed-capacity tree inside one

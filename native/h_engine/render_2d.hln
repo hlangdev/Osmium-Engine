@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - 2D Renderer CPU passes, 5x7 built-in font atlas generator,
 # 2D lighting UBO packer, sprite batch coalescer, pixel-art camera/viewport math,
 # chunked Tilemap2D, editor grid/gizmo/UI/world draw list builders, stable sort,

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Tests for native/h_engine/replay_tape.hln: quantization, rolling hashes,
 # recording/playback parity, RLE compression, run-count overflow splits,
 # seek/rewind/looping, Marker desync detection, ORTP v1 binary round-trip,

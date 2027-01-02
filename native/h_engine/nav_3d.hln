@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - 3D grid navigation clearance dilation, binary-heap A* pathfinding
 # with Bresenham LOS string-pulling, and Dijkstra flow-field builder in @[nogc] H
 # (replaces core algorithms of native/cpp_engine/nav_3d.cpp).

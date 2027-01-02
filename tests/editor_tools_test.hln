@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 #
 # Unit tests for Osmium editor foundation modules:
 #   - editor_commands.hln (ring buffer, undo/redo, coalescing, dirty revision, truncation)

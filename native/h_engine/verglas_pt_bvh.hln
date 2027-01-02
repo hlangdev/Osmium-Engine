@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
-# Verglas Path Tracing - Clean-Room Freestanding 2-Level SAH BVH Builder & ABI
+# Copyright 2026 The H Project Contributors
+# Verglas Path Tracing - Freestanding 2-Level SAH BVH Builder & ABI
 #
 # Textbook, patent-free acceleration structures and Monte Carlo helpers designed
 # for real-time Vulkan compute path tracing and direct upstreaming into Verglas:

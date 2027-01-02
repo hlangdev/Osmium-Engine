@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 #
 # Build and install Osmium Engine (osmium.exe, osmium_player.exe,
 # osmium_agent_runner.exe, osmium_editor.exe, osmium_core.dll, optional

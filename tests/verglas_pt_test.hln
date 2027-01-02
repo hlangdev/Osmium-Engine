@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
-# Unit tests for Verglas Path Tracing (clean-room 2-level SAH BVH, ABI, R2 sampling,
+# Copyright 2026 The H Project Contributors
+# Unit tests for Verglas Path Tracing (2-level SAH BVH, ABI, R2 sampling,
 # ray-BVH reference traversal, cascaded L1 SH probes, and settings codec).
 
 import "std/test" as t

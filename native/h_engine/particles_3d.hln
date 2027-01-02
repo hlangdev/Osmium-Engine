@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Dedicated Pure-H @[nogc] 3D Particle Engine.
 # Features:
 #   - 16,384-particle Structure-of-Arrays (SoA) pool with 64-bit world positions

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 buntatoes
+// Copyright 2026 The H Project Contributors
 // Reusable GLSL snippet for box-projected local reflection probes.
 // Matches ProbeGpuEntry (64B) and ProbeBlockGpuUbo (1040B) in
 // native/h_engine/reflection_probes.hln byte-for-byte.

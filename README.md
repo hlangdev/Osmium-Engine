@@ -38,7 +38,7 @@ Osmium Engine is an open-source 2D and 3D game engine written completely in **H*
 Install `osmium`, `osmium_player`, `osmium_agent_runner`, `osmium_editor`, shaders, and sample projects into `~/.local`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/buntatoes/Osmium-Engine/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/hlangdev/Osmium-Engine/main/scripts/install.sh | sh
 ```
 
 The installer downloads the **H** compiler (`hlc`) from `https://h-lang.dev/install.sh` if it is not already on `PATH`. To install from a local checkout or into a custom prefix:
@@ -54,7 +54,7 @@ Pass `--offline` to skip network downloads when `hlc` and cached dependencies ar
 Install into `%LOCALAPPDATA%\Programs\OsmiumEngine` and add `bin` to your user `PATH` (run from a Visual Studio Developer PowerShell if using MSVC):
 
 ```powershell
-irm https://raw.githubusercontent.com/buntatoes/Osmium-Engine/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/hlangdev/Osmium-Engine/main/scripts/install.ps1 | iex
 ```
 
 From a local checkout or custom prefix:
@@ -72,7 +72,7 @@ brew tap hlangdev/hlang
 brew install hlangdev/hlang/osmium-engine
 ```
 
-Prebuilt release archives and checksums are published on [GitHub Releases](https://github.com/buntatoes/Osmium-Engine/releases). See [CHANGELOG.md](CHANGELOG.md) for release history.
+Prebuilt release archives and checksums are published on [GitHub Releases](https://github.com/hlangdev/Osmium-Engine/releases). See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ---
 

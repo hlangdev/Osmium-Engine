@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 #
-# Clean-room @[nogc] header/metadata parser and validator for:
+# Independent @[nogc] header/metadata parser and validator for:
 #   - Ogg container pages (RFC 3533) with Ogg CRC-32 verification
 #   - Vorbis I identification headers
 #   - Opus identification headers (RFC 7845)

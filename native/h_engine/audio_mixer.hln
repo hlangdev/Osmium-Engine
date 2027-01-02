@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - pure-H @[nogc] real-time audio mixer graph and DSP toolkit.
 # Includes RBJ Audio EQ Cookbook biquad filters (LPF/HPF/Peaking EQ), soft-knee
 # peak/RMS compressor and brickwall limiter, sidechain ducking envelope, Doppler

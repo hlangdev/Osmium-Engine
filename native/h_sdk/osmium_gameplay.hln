@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 buntatoes
+# Copyright 2026 The H Project Contributors
 # Osmium Engine - Gameplay Layer Bridge (ABI v13 compatible, @[nogc])
 # Connects OsmiumEngineApi input/UI callbacks to input_intents and ui_panes
 # without changing the v13 vtable layout.
